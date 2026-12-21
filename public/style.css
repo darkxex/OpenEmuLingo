@@ -164,3 +164,19 @@ details { margin-top: 12px; color: var(--soft); }
 .foot { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; padding: 4px 16px 20px; font-size: 13px; color: var(--muted); }
 .foot a { color: var(--accent); text-decoration: none; font-weight: 600; }
 .foot a:hover { text-decoration: underline; }
+
+/* ayuda cuando Ollama / el servidor no responden */
+.modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: #000a; }
+.modal[hidden] { display: none; }
+.modal-box { width: min(560px, 100%); max-height: 92vh; overflow: auto; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; box-shadow: 0 10px 40px #0006; }
+.modal-box h2 { margin: 0 0 6px; font-size: 1.15em; }
+.modal-box p { margin: 0 0 10px; color: var(--soft); font-size: .92em; }
+.modal-box ol { margin: 0 0 14px; padding-left: 22px; }
+.modal-box li { margin: 0 0 12px; font-size: .94em; }
+.modal-box li .cmd { display: flex; align-items: center; gap: 8px; margin-top: 6px; background: #0003; border-radius: 8px; padding: 6px 6px 6px 10px; }
+.modal-box li code { flex: 1; font-family: ui-monospace, Consolas, monospace; font-size: .92em; overflow-x: auto; white-space: nowrap; }
+.modal-box li .copy, .modal-box li .link { background: var(--btn); color: var(--fg); border: 0; border-radius: 6px; padding: 4px 9px; font: inherit; font-size: .85em; font-weight: 600; cursor: pointer; text-decoration: none; }
+.modal-box li .link { display: inline-block; margin-top: 6px; }
+.modal-box li small { display: block; margin-top: 4px; color: var(--muted); }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.modal-actions .primary { flex: 0 0 auto; }

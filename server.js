@@ -75,10 +75,10 @@ async function callOllama(b64, prompt) {
     });
   // Gemma 4 piensa por defecto: lo apagamos para que responda en segundos.
   let r = await ask({ think: false }).catch(() => {
-    throw Object.assign(new Error("Could not connect to Ollama at " + base + " (is it running?)"), { status: 503 });
+    throw Object.assign(new Error("Could not connect to Ollama at " + base + " (is it running?)"), { status: 503, code: "ollama_down", model: process.env.OLLAMA_MODEL || "gemma4:e4b" });
   });
   if (r.status === 400) r = await ask({}); // versiones de Ollama sin soporte de "think"
-  if (r.status === 404) throw Object.assign(new Error("Model not installed: run  ollama pull " + (process.env.OLLAMA_MODEL || "gemma4:e4b")), { status: 404 });
+  if (r.status === 404) throw Object.assign(new Error("Model not installed: run  ollama pull " + (process.env.OLLAMA_MODEL || "gemma4:e4b")), { status: 404, code: "model_missing", model: process.env.OLLAMA_MODEL || "gemma4:e4b" });
   if (!r.ok) throw Object.assign(new Error("ollama " + r.status), { status: r.status });
   return (await r.json()).message?.content || "";
 }
@@ -233,12 +233,12 @@ const server = http.createServer(async (req, res) => {
     if (p === "/") p = "/index.html";
     const file = path.normalize(path.join(PUBLIC, p));
     if (!file.startsWith(PUBLIC) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end("not found"); }
-    res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream" });
+    res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream", "Cache-Control": "no-cache" }); // siempre revalida: nunca sirve un app.js viejo en local
     fs.createReadStream(file).pipe(res);
   } catch (e) {
     console.error(e.message);
     const status = e.status === 429 ? 429 : e.status && e.status < 500 ? e.status : 502;
-    send(status, { error: e.message });
+    send(status, { error: e.message, code: e.code, model: e.model });
   }
 });
 server.listen(PORT, () => console.log(`http://localhost:${PORT}  (modelo: ${PROVIDER})`));

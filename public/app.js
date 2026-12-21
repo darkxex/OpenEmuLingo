@@ -21,6 +21,15 @@ const I18N = {
     beside: "Beside", below: "Below", uiLang: "Interface language", game: "Game", saveState: "Save state",
     loadState: "Load state", startOver: "Start over", files: "Files", loadRom: "Load ROM", loadSav: "Load .sav",
     downloadSav: "Download .sav", from: "From", to: "To", oldest: "Oldest", newest: "Newest", deleteAll: "🗑 Delete all", deleteAllTip: "Delete all saved dialogs", confirmDeleteAll: "Delete all {n} saved dialogs? This can't be undone.",
+    helpServerTitle: "Can't reach the translation server", helpOllamaTitle: "Ollama isn't running", helpModelTitle: "Model not installed",
+    helpServerIntro: "OpenLingo translates with an AI model that runs on your computer, and the app can't reach it. Follow these steps:",
+    helpOllamaIntro: "The translation server is running, but it can't connect to Ollama.",
+    helpModelIntro: "Ollama is running, but the model OpenLingo uses isn't installed yet.",
+    stepInstall: "Install Ollama (skip this if you already have it).", stepInstallBtn: "Download Ollama",
+    stepPull: "Download the model (only needed once; it takes a few GB).", stepServe: "Start the translation server from the project folder:",
+    stepServeNote: "Keep it running while you play. It listens at {url}.", stepStartOllama: "Start Ollama: open the Ollama app, or run:",
+    stepStartNote: "If it says the port is in use, Ollama is already running.", stepRetry: "Come back here and press Try again.",
+    copy: "Copy", copied: "Copied", tryAgain: "Try again",
     vocabTitle: "Saved vocabulary", exportAnki: "Export for Anki", sourceCode: "Source code on GitHub", clear: "Clear", ready: "Ready",
     "lang.auto": "Auto", "lang.Japanese": "Japanese", "lang.English": "English", "lang.Spanish": "Spanish",
     "lang.French": "French", "lang.German": "German", "lang.Italian": "Italian", "lang.Portuguese": "Portuguese",
@@ -51,6 +60,15 @@ const I18N = {
     panel: "Panel", beside: "Al lado", below: "Debajo", uiLang: "Idioma de la interfaz", game: "Partida",
     saveState: "Guardar estado", loadState: "Cargar estado", startOver: "Empezar de cero", files: "Archivos",
     loadRom: "Cargar ROM", loadSav: "Cargar .sav", downloadSav: "Bajar .sav", from: "De", to: "A",
+    helpServerTitle: "No se puede conectar con el servidor de traducción", helpOllamaTitle: "Ollama no está activo", helpModelTitle: "Modelo no instalado",
+    helpServerIntro: "OpenLingo traduce con un modelo de IA que corre en tu computadora y la app no puede conectarse. Sigue estos pasos:",
+    helpOllamaIntro: "El servidor de traducción está activo, pero no puede conectarse a Ollama.",
+    helpModelIntro: "Ollama está activo, pero el modelo que usa OpenLingo todavía no está instalado.",
+    stepInstall: "Instala Ollama (omítelo si ya lo tienes).", stepInstallBtn: "Descargar Ollama",
+    stepPull: "Descarga el modelo (solo una vez; pesa unos GB).", stepServe: "Inicia el servidor de traducción desde la carpeta del proyecto:",
+    stepServeNote: "Déjalo abierto mientras juegas. Escucha en {url}.", stepStartOllama: "Inicia Ollama: abre la app de Ollama o ejecuta:",
+    stepStartNote: "Si dice que el puerto está en uso, Ollama ya está corriendo.", stepRetry: "Vuelve aquí y pulsa Reintentar.",
+    copy: "Copiar", copied: "Copiado", tryAgain: "Reintentar",
     oldest: "Más antigua", newest: "Más reciente", deleteAll: "🗑 Borrar todo", deleteAllTip: "Borrar todos los diálogos guardados", confirmDeleteAll: "¿Borrar los {n} diálogos guardados? No se puede deshacer.", vocabTitle: "Vocabulario guardado",
     exportAnki: "Exportar para Anki", sourceCode: "Código fuente en GitHub", clear: "Vaciar", ready: "Listo",
     "lang.auto": "Auto", "lang.Japanese": "Japonés", "lang.English": "Inglés", "lang.Spanish": "Español",
@@ -445,10 +463,11 @@ const API = (() => {
 
 // ---------- Cliente de /api/translate ----------
 class TranslationError extends Error {
-  constructor(msg, retryable = false, code = null) {
+  constructor(msg, retryable = false, code = null, model = null) {
     super(msg);
     this.retryable = retryable;
-    this.code = code;
+    this.code = code; // "server_down" | "ollama_down" | "model_missing" | null
+    this.model = model;
   }
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -470,7 +489,7 @@ async function translateImage(imageBase64, src, dst) {
   } catch {
     await sleep(750); // un reintento si falla la red
     try { r = await post(imageBase64, requestId, src, dst); }
-    catch { throw new TranslationError(t("noServer", { url: API || location.origin }), true); }
+    catch { throw new TranslationError(t("noServer", { url: API || location.origin }), true, "server_down"); }
   }
   if (r.status >= 500) { await sleep(750); r = await post(imageBase64, requestId, src, dst); }
   for (let i = 0; r.status === 409 && i < 4; i++) { await sleep(750); r = await post(imageBase64, requestId, src, dst); }
@@ -478,7 +497,7 @@ async function translateImage(imageBase64, src, dst) {
   if (r.status === 429) throw new TranslationError(t("tooFast"), true);
   if (!r.ok) {
     const j = await r.json().catch(() => ({}));
-    throw new TranslationError(t("transFail", { status: r.status, err: j.error || "" }), r.status >= 500);
+    throw new TranslationError(t("transFail", { status: r.status, err: j.error || "" }), r.status >= 500, j.code || null, j.model || null);
   }
   const data = await r.json().catch(() => null);
   if (!data) throw new TranslationError(t("badResp"), true);
@@ -750,11 +769,64 @@ async function doTranslate() {
     setStatus(t("done", { lang: data.detectedLanguage || "?", pct: Math.round(data.confidence * 100) }));
   } catch (e) {
     setStatus(e.message, true);
+    if (["server_down", "ollama_down", "model_missing"].includes(e.code)) showHelp(e.code, e.model);
   } finally {
     busy = false;
     $("translate").disabled = false;
   }
 }
+
+// ---------- Ayuda cuando el servidor / Ollama / el modelo no responden ----------
+const DEFAULT_MODEL = "gemma4:e4b";
+function helpStep(text, { cmd, link, note } = {}) {
+  const li = el("li", "", text);
+  if (link) { const a = el("a", "link", link.label); a.href = link.href; a.target = "_blank"; a.rel = "noopener"; li.append(document.createElement("br"), a); }
+  if (cmd) {
+    const row = el("div", "cmd");
+    const code = el("code", "", cmd);
+    const b = el("button", "copy", t("copy"));
+    b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(cmd); b.textContent = t("copied"); setTimeout(() => (b.textContent = t("copy")), 1500); } catch {}
+    });
+    row.append(code, b);
+    li.append(row);
+  }
+  if (note) li.append(el("small", "", note));
+  return li;
+}
+function showHelp(kind, model) {
+  model = model || DEFAULT_MODEL;
+  const steps = $("helpsteps");
+  steps.replaceChildren();
+  const pull = { cmd: "ollama pull " + model };
+  if (kind === "server_down") {
+    $("helptitle").textContent = t("helpServerTitle");
+    $("helpintro").textContent = t("helpServerIntro");
+    steps.append(
+      helpStep(t("stepInstall"), { link: { href: "https://ollama.com/download", label: t("stepInstallBtn") } }),
+      helpStep(t("stepPull"), pull),
+      helpStep(t("stepServe"), { cmd: "node server.js", note: t("stepServeNote", { url: API || location.origin }) }),
+    );
+  } else if (kind === "ollama_down") {
+    $("helptitle").textContent = t("helpOllamaTitle");
+    $("helpintro").textContent = t("helpOllamaIntro");
+    steps.append(
+      helpStep(t("stepStartOllama"), { cmd: "ollama serve", note: t("stepStartNote") }),
+      helpStep(t("stepPull"), pull),
+    );
+  } else {
+    $("helptitle").textContent = t("helpModelTitle");
+    $("helpintro").textContent = t("helpModelIntro");
+    steps.append(helpStep(t("stepPull"), pull));
+  }
+  steps.append(helpStep(t("stepRetry")));
+  $("help").hidden = false;
+  $("helpretry").focus();
+}
+const closeHelp = () => { $("help").hidden = true; };
+$("helpclose").addEventListener("click", closeHelp);
+$("helpretry").addEventListener("click", () => { closeHelp(); doTranslate(); });
+$("help").addEventListener("click", (e) => { if (e.target === $("help")) closeHelp(); });
 
 // Voz automática: lee con la síntesis de voz del navegador (ver speak()).
 const VOICE_LANG = { Spanish: "es-ES", English: "en-US", French: "fr-FR", German: "de-DE", Italian: "it-IT", Portuguese: "pt-PT", Japanese: "ja-JP", Korean: "ko-KR", Chinese: "zh-CN" };
@@ -772,6 +844,7 @@ function speak(data) {
 $("translate").addEventListener("click", doTranslate);
 window.addEventListener("keydown", (e) => {
   const typing = /SELECT|INPUT|TEXTAREA/.test(e.target.tagName);
+  if (!$("help").hidden) { if (e.key === "Escape") closeHelp(); return; } // con el modal abierto no se juega ni se traduce
   if (e.code === "Space" && !typing && !menuOpen) {
     e.preventDefault();
     doTranslate();

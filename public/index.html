@@ -24,25 +24,25 @@
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"WebApplication","name":"OpenLingo","alternateName":"OpenLingo - GBA Text Translator","url":"https://darkxex.github.io/OpenLingo/","description":"Free and open source Game Boy Advance emulator that translates game text with local AI. Play GBA games in your browser, translate the screen with Ollama and Gemma, and learn the language with word meanings, examples and Anki export.","applicationCategory":"GameApplication","operatingSystem":"Any (web browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"isAccessibleForFree":true,"license":"https://www.gnu.org/licenses/gpl-3.0.html","inLanguage":["en","es"],"codeRepository":"https://github.com/darkxex/OpenLingo"}
 </script>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=__V__">
 <!-- Núcleo del emulador (gbajs, BSD-2) -->
-<script src="js/util.js"></script>
-<script src="js/core.js"></script>
-<script src="js/arm.js"></script>
-<script src="js/thumb.js"></script>
-<script src="js/mmu.js"></script>
-<script src="js/io.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/video.js"></script>
-<script src="js/video/proxy.js"></script>
-<script src="js/video/software.js"></script>
-<script src="js/irq.js"></script>
-<script src="js/keypad.js"></script>
-<script src="js/sio.js"></script>
-<script src="js/savedata.js"></script>
-<script src="js/gpio.js"></script>
-<script src="js/gba.js"></script>
-<script src="js/savestate.js"></script>
+<script src="js/util.js?v=__V__"></script>
+<script src="js/core.js?v=__V__"></script>
+<script src="js/arm.js?v=__V__"></script>
+<script src="js/thumb.js?v=__V__"></script>
+<script src="js/mmu.js?v=__V__"></script>
+<script src="js/io.js?v=__V__"></script>
+<script src="js/audio.js?v=__V__"></script>
+<script src="js/video.js?v=__V__"></script>
+<script src="js/video/proxy.js?v=__V__"></script>
+<script src="js/video/software.js?v=__V__"></script>
+<script src="js/irq.js?v=__V__"></script>
+<script src="js/keypad.js?v=__V__"></script>
+<script src="js/sio.js?v=__V__"></script>
+<script src="js/savedata.js?v=__V__"></script>
+<script src="js/gpio.js?v=__V__"></script>
+<script src="js/gba.js?v=__V__"></script>
+<script src="js/savestate.js?v=__V__"></script>
 </head>
 <body>
 <main>
@@ -151,9 +151,20 @@
     </details>
   </aside>
 </main>
+<div id="help" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="helptitle">
+  <div class="modal-box">
+    <h2 id="helptitle"></h2>
+    <p id="helpintro"></p>
+    <ol id="helpsteps"></ol>
+    <div class="modal-actions">
+      <button id="helpretry" class="btn primary" data-i18n="tryAgain"></button>
+      <button id="helpclose" class="btn" data-i18n="close"></button>
+    </div>
+  </div>
+</div>
 <footer class="foot">
   <a href="https://github.com/darkxex/OpenLingo" target="_blank" rel="noopener" data-i18n="sourceCode"></a>
 </footer>
-<script src="app.js"></script>
+<script src="app.js?v=__V__"></script>
 </body>
 </html>
