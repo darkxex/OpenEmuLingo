@@ -25,7 +25,7 @@ const I18N = {
     "lang.auto": "Auto", "lang.Japanese": "Japanese", "lang.English": "English", "lang.Spanish": "Spanish",
     "lang.French": "French", "lang.German": "German", "lang.Italian": "Italian", "lang.Portuguese": "Portuguese",
     "lang.Korean": "Korean", "lang.Chinese": "Chinese",
-    badRom: "Invalid ROM", playingRom: "Playing · {name}", autoResume: "Resuming from autosave · {name}",
+    badRom: "Invalid ROM", playingRom: "Playing · {name}",
     needRomThenSave: "Load the ROM first, then the save", noSramYet: "This game has no save yet",
     savLoaded: "Save loaded · {name}", needRom: "Load a ROM first", stateSaved: "State saved · {time}",
     stateSaveFail: "Could not save the state: {err}", noState: "No saved state for this game yet",
@@ -56,7 +56,7 @@ const I18N = {
     "lang.auto": "Auto", "lang.Japanese": "Japonés", "lang.English": "Inglés", "lang.Spanish": "Español",
     "lang.French": "Francés", "lang.German": "Alemán", "lang.Italian": "Italiano", "lang.Portuguese": "Portugués",
     "lang.Korean": "Coreano", "lang.Chinese": "Chino",
-    badRom: "ROM inválida", playingRom: "Jugando · {name}", autoResume: "Continuando desde el autosave · {name}",
+    badRom: "ROM inválida", playingRom: "Jugando · {name}",
     needRomThenSave: "Carga primero la ROM y luego el save", noSramYet: "Este juego aún no tiene save",
     savLoaded: "Save cargado · {name}", needRom: "Carga primero una ROM", stateSaved: "Estado guardado · {time}",
     stateSaveFail: "No se pudo guardar el estado: {err}", noState: "Todavía no hay un estado guardado para este juego",
@@ -285,8 +285,6 @@ function closeMenu() {
 $("menubtn").addEventListener("click", () => (menuOpen ? closeMenu() : openMenu()));
 $("resume").addEventListener("click", closeMenu);
 document.addEventListener("visibilitychange", () => {
-  // al ocultar la ventana guardamos un autosave antes de pausar
-  if (document.hidden && romBuffer && gba && !gba.paused) putState("auto").catch(() => {});
   syncRun();
 });
 window.addEventListener("keydown", (e) => { if (e.key === "Escape" && menuOpen) closeMenu(); });
@@ -305,10 +303,9 @@ $("rom").addEventListener("change", (e) => {
     unlockAudio();
     $("empty").style.display = "none";
     setStatus(t("playingRom", { name: file.name }));
-    // si hay un autosave de esta ROM seguimos desde ahí; si no (o falla) queda el arranque normal
-    restoreAuto()
-      .then((ok) => { if (ok) setStatus(t("autoResume", { name: file.name })); })
-      .finally(closeMenu); // cierra el menú (si estaba abierto) y arranca vía syncRun()
+    // La ROM siempre arranca desde cero: los save states se cargan solo a mano (Load / Ctrl+L).
+    idb("readwrite", (st) => st.delete(stateKey("auto"))).catch(() => {}); // limpia autosaves de versiones anteriores
+    closeMenu(); // cierra el menú (si estaba abierto) y arranca vía syncRun()
   });
   e.target.value = "";
 });
@@ -341,7 +338,7 @@ $("dlsave").addEventListener("click", () => {
 
 // ---------- Save states (instantáneas completas, como el Save de Emulingo) ----------
 // Se guardan en IndexedDB (aguanta cientos de KB por estado, localStorage no). Dos ranuras por ROM:
-// "manual" (botón Save / Ctrl+S) y "auto" (cada 30 s y al ocultar la ventana).
+// Solo la ranura "manual" (botón Save / Ctrl+S): nada se guarda ni se carga solo.
 let romId = "";
 function fingerprint(buf) { // identifica la ROM: tamaño + muestreo de bytes (distingue parches y versiones)
   const v = new Uint8Array(buf);
@@ -384,13 +381,6 @@ function applyState(s) {
   }
 }
 
-async function restoreAuto() {
-  try {
-    const s = await getState("auto");
-    return !!s && applyState(s);
-  } catch { return false; }
-}
-
 async function saveManual() {
   if (!romBuffer) return setStatus(t("needRom"), true);
   try {
@@ -412,7 +402,6 @@ async function restartGame() {
   if (!romBuffer) return;
   gba.pause();
   gba.setRom(romBuffer.slice(0));
-  await idb("readwrite", (st) => st.delete(stateKey("auto"))).catch(() => {});
   setStatus(t("restarted", { name: romName }));
   closeMenu();
 }
@@ -420,9 +409,8 @@ async function restartGame() {
 async function refreshStateInfo() {
   const el = $("stateinfo");
   if (!romBuffer) return (el.textContent = "");
-  const [m, a] = await Promise.all([getState("manual").catch(() => null), getState("auto").catch(() => null)]);
-  el.textContent = "(" + [m && "manual " + clock(m.savedAt), a && "auto " + clock(a.savedAt)].filter(Boolean).join(" · ") + ")";
-  if (!m && !a) el.textContent = t("noStates");
+  const m = await getState("manual").catch(() => null);
+  el.textContent = m ? "(" + clock(m.savedAt) + ")" : t("noStates");
 }
 
 $("savestate").addEventListener("click", saveManual);
@@ -430,7 +418,6 @@ $("loadstate").addEventListener("click", loadManual);
 $("menusave").addEventListener("click", async () => { await saveManual(); refreshStateInfo(); });
 $("menuload").addEventListener("click", loadManual);
 $("restart").addEventListener("click", restartGame);
-setInterval(() => { if (romBuffer && gba && !gba.paused) putState("auto").catch(() => {}); }, 30000);
 
 // ---------- Captura ----------
 function captureScreen() {

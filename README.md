@@ -12,11 +12,13 @@ No accounts, no subscriptions, no cloud required.
 
 - GBA emulation in the browser ([gbajs](https://github.com/endrift/gbajs)) with sound
 - Manual, on-demand screen translation; the original text can be read aloud
+- Translation history with a pager; delete one dialog or all of them with **Delete all**
 - Learning mode: click a word for its meaning, reading, example sentences and notes
 - Vocabulary list with export to Anki
-- Save states (manual + autosave), `.sav` import/export, `Ctrl+S` / `Ctrl+L`
+- Manual save states, `.sav` import/export, `Ctrl+S` / `Ctrl+L`
 - Game speed ½×–3×, hold `Alt` for 2× turbo
 - Light/dark themes, adjustable text size, English and Spanish interface
+- Can be hosted on GitHub Pages, using your local server for the AI (see [below](#alternative-host-the-page-on-github-pages))
 
 ## Screenshots
 
@@ -153,8 +155,8 @@ Notes:
 
 ## Saves
 
-- **Save states** (`Ctrl+S` / `Ctrl+L`) are stored in your browser (IndexedDB), per ROM. The game also
-  autosaves every 30 seconds and offers to continue where you left off.
+- **Save states** (`Ctrl+S` / `Ctrl+L`) are stored in your browser (IndexedDB), per ROM. Nothing is saved or
+  loaded automatically: a ROM always starts from the beginning until you press *Load*.
 - **In-game saves** (`.sav`): load one from the Menu → *Load .sav* (this resets the game, as on real
   hardware) and download it with *Download .sav*.
 
@@ -191,6 +193,9 @@ On Windows PowerShell: `$env:OLLAMA_MODEL="gemma4:e2b"; node server.js`
 - **Very slow translations**: the model doesn't fit in your GPU/RAM. Try `gemma4:e2b`, close other heavy
   apps, and wait for the first (model loading) request.
 - **No sound**: browsers block audio until you interact with the page. Click or press a key once.
+- **The same text appears several times, or drawings are read as text** (for example a sign showing `T-T`):
+  small models sometimes loop. The server already removes repeated regions and one-letter "emoticons", so
+  just press Translate again if you still see it.
 - **Text is cut off**: wait for the game to finish drawing the dialog before pressing Space.
 
 ## Project layout
