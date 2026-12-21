@@ -141,6 +141,24 @@ Notes:
   **GitHub Actions**. The workflow in `.github/workflows/pages.yml` deploys the `public/` folder on
   every push to `main`.
 
+## Use it from your phone
+
+The AI runs on your computer, so the phone talks to the server on your PC over your local network:
+
+1. On your computer, start Ollama and `node server.js` (steps 1–4 above).
+2. Connect the phone to the **same Wi-Fi** network.
+3. Find your computer's local IP address (`ipconfig` on Windows, `ifconfig` or `ip a` on macOS/Linux),
+   for example `192.168.1.20`.
+4. On the phone, open `http://192.168.1.20:3000`.
+5. Load a `.gba` ROM from the phone and play with the on-screen controls. Tap **Translate** to translate.
+
+Notes:
+
+- If Windows asks about the firewall the first time Node starts, allow it on **private** networks.
+- Use the `http://` address from step 4, not the GitHub Pages one: an `https` page can't call an `http://`
+  server on your network, so the hosted page can play games on a phone but can't translate.
+- The server has no password. Only use this on a network you trust, and stop it when you're done.
+
 ## Controls
 
 | Key | GBA button |
