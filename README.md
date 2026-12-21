@@ -109,6 +109,32 @@ Open <http://localhost:3000>.
 
 To use another port: `PORT=8080 node server.js` (PowerShell: `$env:PORT=8080; node server.js`).
 
+## Alternative: host the page on GitHub Pages
+
+The emulator, save states and UI are static files, so they can be hosted on GitHub Pages. The AI
+part still runs on **your** machine: the hosted page calls a local `node server.js`, which talks to
+your local Ollama.
+
+1. Start Ollama and the server on your computer (steps 1–4 above). You don't need to open
+   `localhost:3000` yourself.
+2. Open the hosted page: <https://darkxex.github.io/OpenLingo-Emulingo-Clone-/>
+3. Load a ROM and translate as usual. The page sends requests to `http://localhost:3000`.
+
+Notes:
+
+- Pages can only serve static files, so without `node server.js` running locally the page loads and
+  plays games but can't translate (it shows "Can't reach the translation server").
+- The server accepts requests only from `localhost` and from `https://darkxex.github.io`. To allow
+  another origin (for example your own fork): `ALLOWED_ORIGINS=https://you.github.io node server.js`.
+- To point the page at a different server or port, open it once with `?api=`, for example
+  `...?api=http://localhost:8080`. It is remembered in your browser; `?api=` (empty) resets it.
+- Browsers: Chrome and Edge may ask for permission to access devices on your local network, so
+  click Allow. Firefox works. Safari blocks `https` pages from calling `http://localhost`, so use
+  the local page there.
+- To publish your own copy: fork the repo, then in **Settings → Pages** set **Source** to
+  **GitHub Actions**. The workflow in `.github/workflows/pages.yml` deploys the `public/` folder on
+  every push to `main`.
+
 ## Controls
 
 | Key | GBA button |
@@ -144,6 +170,7 @@ Environment variables, all optional:
 | `OLLAMA_MODEL` | `gemma4:e4b` | Vision model to use, e.g. `gemma4:e2b` for less memory |
 | `GEMINI_API_KEY` | – | Only for `PROVIDER=gemini` |
 | `GEMINI_MODEL` | `gemini-2.5-flash` | Only for `PROVIDER=gemini` |
+| `ALLOWED_ORIGINS` | `https://darkxex.github.io` | Extra web origins allowed to call the API (comma separated) |
 
 Examples:
 

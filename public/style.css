@@ -77,6 +77,7 @@ details { margin-top: 12px; color: var(--soft); }
 .pager[hidden], .wordpanel[hidden] { display: none; }
 .pager button { background: var(--btn); color: var(--fg); border: 0; width: 34px; height: 30px; border-radius: 10px; font-size: 1.1em; cursor: pointer; }
 .pager button:disabled { opacity: .35; cursor: default; }
+.pager .pclear { width: auto; padding: 0 10px; margin-left: 8px; font-size: .85em; font-weight: 600; }
 .pager span { min-width: 56px; text-align: center; font-weight: 700; font-size: .9em; }
 
 .region .speaker { margin-bottom: 6px; font-size: .87em; color: var(--muted); }

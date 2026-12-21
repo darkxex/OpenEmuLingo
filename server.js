@@ -32,7 +32,7 @@ Find every piece of readable on-screen text that belongs to the game UI or story
 - "other": any other text (HUD, signs, etc.)
 Ignore decorations. Keep the original text exactly as written, line breaks as spaces.
 Transcribe EVERY word of each text box completely, including ALL-CAPS names and the last words of a line; never cut a sentence short.
-Do NOT transcribe non-text symbols: the little "continue" arrow (▼), cursors, hearts, music notes, stars, box borders or any other icon. Only real words, numbers and punctuation.
+List each distinct piece of text only ONCE; never repeat an entry. Ignore pictures, signs, sprites and drawn emoticons (like T_T, ^_^ or O_O): they are not text.\nDo NOT transcribe non-text symbols: the little "continue" arrow (▼), cursors, hearts, music notes, stars, box borders or any other icon. Only real words, numbers and punctuation.
 Translate each region into ${target}. Source language: ${source === "auto" ? "detect it" : source}.${learn ? learnPrompt(source, target) : ""}
 Answer ONLY with JSON in this shape:
 {"detectedLanguage":"<language>","confidence":<0..1>,
@@ -68,7 +68,7 @@ async function callOllama(b64, prompt) {
         stream: false,
         format: "json",
         keep_alive: "30m", // deja el modelo cargado entre traducciones
-        options: { temperature: 0.1, top_k: 64, top_p: 0.95 },
+        options: { temperature: 0.1, top_k: 64, top_p: 0.95, repeat_penalty: 1.1 },
         messages: [{ role: "user", content: prompt, ...(b64 ? { images: [b64] } : {}) }],
         ...extra,
       }),
@@ -90,6 +90,14 @@ const stripSymbols = (v) => String(v ?? "").replace(SYMBOLS, "").replace(/\s{2,}
 const hasText = (v) => /[\p{L}\p{N}]/u.test(v);
 
 // ---- Normaliza lo que devuelva el modelo
+// Dibujos leídos como texto ("T-T", "A.A", "O_O"): solo letras latinas sueltas separadas por signos, sin números.
+function isJunk(original) {
+  const o = String(original || "");
+  if (!o || /[^\p{Script=Latin}\p{P}\p{S}\s]/u.test(o) || /\d/.test(o)) return false; // no latino o con números: se conserva
+  const words = o.match(/\p{L}+/gu) || [];
+  return words.length >= 2 && words.every((w) => w.length === 1);
+}
+
 function normalize(raw) {
   let data;
   try { data = JSON.parse(raw.replace(/^```json\s*|```$/g, "").trim()); } catch { data = {}; }
@@ -113,7 +121,17 @@ function normalize(raw) {
       }
       return r;
     })
-    .filter((x) => x.original || x.translation);
+    .filter((x) => x.original || x.translation)
+    .filter((x) => !isJunk(x.original));
+  // el modelo pequeño a veces entra en bucle y repite la misma región: nos quedamos con la primera
+  const seen = new Set();
+  const unique = regions.filter((x) => {
+    const k = x.kind + "|" + x.original.toLowerCase().replace(/\s+/g, " ").trim();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  regions.length = 0; regions.push(...unique);
   const join = (kinds, f) => regions.filter((x) => kinds.includes(x.kind)).map((x) => x[f]).join("\n");
   return {
     original: join(["dialogue", "choice", "other"], "original"),
@@ -182,9 +200,27 @@ Give 2 or 3 examples, simple and natural.`;
   return out;
 }
 
+// ---- CORS: lets the GitHub Pages build (or another allowed origin) call this local server.
+// Localhost origins are always allowed; add more with ALLOWED_ORIGINS="https://a.example,https://b.example".
+const ALLOWED = (process.env.ALLOWED_ORIGINS || "https://darkxex.github.io").split(",").map((x) => x.trim()).filter(Boolean);
+function applyCors(req, res) {
+  const o = req.headers.origin;
+  if (!o) return;
+  let ok = ALLOWED.includes(o);
+  try { const h = new URL(o).hostname; ok = ok || h === "localhost" || h === "127.0.0.1" || h === "[::1]"; } catch {}
+  if (!ok) return;
+  res.setHeader("Access-Control-Allow-Origin", o);
+  res.setHeader("Vary", "Origin");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Private-Network", "true"); // Chrome: public page -> localhost
+}
+
 // ---- HTTP
 const server = http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { "Content-Type": "application/json" }); res.end(JSON.stringify(obj)); };
+  applyCors(req, res);
+  if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
   try {
     if (req.method === "POST" && (req.url === "/api/translate" || req.url === "/api/word")) {
       let size = 0; const chunks = [];

@@ -20,7 +20,7 @@ const I18N = {
     normal: "Normal", theme: "Theme", auto: "Auto", light: "Light", dark: "Dark", panel: "Panel",
     beside: "Beside", below: "Below", uiLang: "Interface language", game: "Game", saveState: "Save state",
     loadState: "Load state", startOver: "Start over", files: "Files", loadRom: "Load ROM", loadSav: "Load .sav",
-    downloadSav: "Download .sav", from: "From", to: "To", oldest: "Oldest", newest: "Newest",
+    downloadSav: "Download .sav", from: "From", to: "To", oldest: "Oldest", newest: "Newest", deleteAll: "🗑 Delete all", deleteAllTip: "Delete all saved dialogs", confirmDeleteAll: "Delete all {n} saved dialogs? This can't be undone.",
     vocabTitle: "Saved vocabulary", exportAnki: "Export for Anki", clear: "Clear", ready: "Ready",
     "lang.auto": "Auto", "lang.Japanese": "Japanese", "lang.English": "English", "lang.Spanish": "Spanish",
     "lang.French": "French", "lang.German": "German", "lang.Italian": "Italian", "lang.Portuguese": "Portuguese",
@@ -32,6 +32,7 @@ const I18N = {
     stateLoadFail: "The saved state could not be loaded", stateLoaded: "State loaded · saved at {time}",
     restarted: "Game restarted from scratch · {name}", noStates: "(no states)",
     tooFast: "You're going too fast: wait a few seconds.", transFail: "Translation failed ({status}). {err}",
+    noServer: "Can't reach the translation server at {url}. Run \"node server.js\" and make sure Ollama is running.",
     badResp: "Unreadable server response.", noText: "No readable text found on screen.",
     translating: "Translating…", done: "Done · {lang} · confidence {pct}%",
     vocabEmpty: "Tap “+” on a key word to save it here.", noWordsSaved: "You haven't saved any words yet",
@@ -50,7 +51,7 @@ const I18N = {
     panel: "Panel", beside: "Al lado", below: "Debajo", uiLang: "Idioma de la interfaz", game: "Partida",
     saveState: "Guardar estado", loadState: "Cargar estado", startOver: "Empezar de cero", files: "Archivos",
     loadRom: "Cargar ROM", loadSav: "Cargar .sav", downloadSav: "Bajar .sav", from: "De", to: "A",
-    oldest: "Más antigua", newest: "Más reciente", vocabTitle: "Vocabulario guardado",
+    oldest: "Más antigua", newest: "Más reciente", deleteAll: "🗑 Borrar todo", deleteAllTip: "Borrar todos los diálogos guardados", confirmDeleteAll: "¿Borrar los {n} diálogos guardados? No se puede deshacer.", vocabTitle: "Vocabulario guardado",
     exportAnki: "Exportar para Anki", clear: "Vaciar", ready: "Listo",
     "lang.auto": "Auto", "lang.Japanese": "Japonés", "lang.English": "Inglés", "lang.Spanish": "Español",
     "lang.French": "Francés", "lang.German": "Alemán", "lang.Italian": "Italiano", "lang.Portuguese": "Portugués",
@@ -62,6 +63,7 @@ const I18N = {
     stateLoadFail: "El estado guardado no se pudo cargar", stateLoaded: "Estado cargado · guardado a las {time}",
     restarted: "Juego reiniciado desde cero · {name}", noStates: "(sin estados)",
     tooFast: "Vas muy rápido: espera unos segundos.", transFail: "Falló la traducción ({status}). {err}",
+    noServer: "No se pudo conectar con el servidor de traducción en {url}. Ejecuta \"node server.js\" y verifica que Ollama esté activo.",
     badResp: "Respuesta ilegible del servidor.", noText: "No se encontró texto legible en la pantalla.",
     translating: "Traduciendo…", done: "Listo · {lang} · confianza {pct}%",
     vocabEmpty: "Toca «+» en una palabra clave para guardarla aquí.", noWordsSaved: "Todavía no has guardado palabras",
@@ -442,6 +444,18 @@ function captureScreen() {
   return out.toDataURL("image/png");
 }
 
+// ---------- API base: same origin when served by server.js; localhost:3000 when hosted on GitHub Pages ----------
+// Override with ?api=http://host:port (saved in localStorage); ?api= (empty) clears it.
+const API = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get("api");
+    if (q !== null) { q ? localStorage.setItem("gbat-api", q) : localStorage.removeItem("gbat-api"); }
+    const saved = localStorage.getItem("gbat-api");
+    if (saved) return saved.replace(/\/+$/, "");
+  } catch {}
+  return location.hostname.endsWith(".github.io") ? "http://localhost:3000" : "";
+})();
+
 // ---------- Cliente de /api/translate ----------
 class TranslationError extends Error {
   constructor(msg, retryable = false, code = null) {
@@ -454,7 +468,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
 
 function post(imageBase64, requestId, src, dst) {
-  return fetch("/api/translate", {
+  return fetch(API + "/api/translate", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ imageBase64, requestId, sourceLanguage: src, targetLanguage: dst, learn: prefs.learn }),
@@ -468,7 +482,8 @@ async function translateImage(imageBase64, src, dst) {
     r = await post(imageBase64, requestId, src, dst);
   } catch {
     await sleep(750); // un reintento si falla la red
-    r = await post(imageBase64, requestId, src, dst);
+    try { r = await post(imageBase64, requestId, src, dst); }
+    catch { throw new TranslationError(t("noServer", { url: API || location.origin }), true); }
   }
   if (r.status >= 500) { await sleep(750); r = await post(imageBase64, requestId, src, dst); }
   for (let i = 0; r.status === 409 && i < 4; i++) { await sleep(750); r = await post(imageBase64, requestId, src, dst); }
@@ -583,11 +598,11 @@ async function fetchWord(word, r, e) {
   const sourceLanguage = e.src === "auto" ? e.data.detectedLanguage || "auto" : e.src;
   const key = [word, r.original, sourceLanguage, e.dst].join("|");
   if (wordCache.has(key)) return wordCache.get(key);
-  const res = await fetch("/api/word", {
+  const res = await fetch(API + "/api/word", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ word, sentence: r.original, translation: r.translation, sourceLanguage, targetLanguage: e.dst }),
-  });
+  }).catch(() => { throw new Error(t("noServer", { url: API || location.origin })); });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(j.error || t("wordFail", { status: res.status }));
   wordCache.set(key, j);
@@ -730,6 +745,9 @@ $("pfirst").addEventListener("click", () => { cur = 0; renderEntry(); });
 $("pprev").addEventListener("click", () => { cur--; renderEntry(); });
 $("pnext").addEventListener("click", () => { cur++; renderEntry(); });
 $("plast").addEventListener("click", () => { cur = entries.length - 1; renderEntry(); });
+$("pclear").addEventListener("click", () => {
+  if (entries.length && confirm(t("confirmDeleteAll", { n: entries.length }))) { entries = []; cur = -1; persist(); renderEntry(); setStatus(t("ready")); }
+});
 
 let busy = false;
 async function doTranslate() {
