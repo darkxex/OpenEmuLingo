@@ -20,6 +20,8 @@ No accounts, no subscriptions, no cloud required.
 - Manual save states, `.sav` import/export, `Ctrl+S` / `Ctrl+L`
 - Game speed ½×–3×, hold `Alt` for 2× turbo
 - Light/dark themes, adjustable text size, English and Spanish interface
+- A help dialog explains how to start Ollama, download the model or run the server when something can't be reached
+- Responsive layout for small screens (icon buttons) and on-screen touch controls (D-pad with diagonals, A/B, L/R, Start/Select, 2× turbo). They show up automatically on touch devices and can be toggled in the menu
 - Can be hosted on GitHub Pages, using your local server for the AI (see [below](#alternative-host-the-page-on-github-pages))
 
 ## Screenshots
@@ -153,7 +155,7 @@ Notes:
 | `Alt` (hold) | 2× speed |
 | `Space` | Translate |
 | `Ctrl+S` / `Ctrl+L` | Save / load state |
-| `Esc` | Close menu |
+| `Esc` | Close menu or help dialog |
 
 ## Saves
 
@@ -190,8 +192,12 @@ On Windows PowerShell: `$env:OLLAMA_MODEL="gemma4:e2b"; node server.js`
 
 ## Troubleshooting
 
+- **A "how to fix it" dialog appears when translating**: the app can't reach the translation server, Ollama, or the
+  model. Follow the steps in the dialog (they are the same as steps 1–4 above) and press *Try again*.
 - **"Could not connect to Ollama"**: Ollama isn't running. Start the app or run `ollama serve`.
 - **"Model not installed"**: run `ollama pull gemma4:e4b` (or the model set in `OLLAMA_MODEL`).
+- **The hosted page looks outdated**: force a reload with `Ctrl+F5`. Assets are versioned on every deploy, but
+  a very old tab can still hold the previous page.
 - **Very slow translations**: the model doesn't fit in your GPU/RAM. Try `gemma4:e2b`, close other heavy
   apps, and wait for the first (model loading) request.
 - **No sound**: browsers block audio until you interact with the page. Click or press a key once.
@@ -207,10 +213,13 @@ server.js        Static server + /api/translate and /api/word (Ollama or Gemini)
 public/app.js    UI, translation client, learning mode, save states, speed loop
 public/js/       gbajs emulator core (BSD-2) + savestate.js (own save-state support)
 public/index.html, style.css
+docs/            Screenshots used in this README
+.github/workflows/pages.yml   Deploys public/ to GitHub Pages
 ```
 
 ## Credits and license
 
+- OpenLingo is released under the GPL-3.0 license (see `LICENSE`).
 - Emulator core: [gbajs](https://github.com/endrift/gbajs) by Jeffrey Pfau, BSD-2-Clause
   (see `public/js/GBAJS-LICENSE.txt`).
 - Not affiliated with Emulingo. This is an independent project with its own code.

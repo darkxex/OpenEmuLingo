@@ -180,3 +180,26 @@ details { margin-top: 12px; color: var(--soft); }
 .modal-box li small { display: block; margin-top: 4px; color: var(--muted); }
 .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .modal-actions .primary { flex: 0 0 auto; }
+
+/* controles táctiles */
+.pad { margin-top: 10px; user-select: none; -webkit-user-select: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.pad[hidden] { display: none; }
+.pad button, .dpad { touch-action: none; }
+.pad-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.pad-main { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pbtn { background: var(--btn); color: var(--fg); border: 0; font: inherit; font-weight: 800; cursor: pointer; box-shadow: 0 2px 0 #0003; }
+.pbtn.down { background: var(--accent); color: #fff; transform: translateY(1px); box-shadow: none; }
+.pbtn.pill { min-width: 84px; height: 40px; border-radius: 20px; font-size: 16px; }
+.pbtn.pill.small { min-width: 64px; height: 30px; border-radius: 15px; font-size: 12px; }
+#padturbo.on { background: var(--gold); color: #000; }
+.pbtn.round { width: 64px; height: 64px; border-radius: 50%; font-size: 22px; }
+.abtns { position: relative; width: 140px; height: 110px; }
+.abtns .a { position: absolute; right: 0; top: 8px; }
+.abtns .b { position: absolute; left: 0; top: 38px; }
+.pad-mid { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.dpad { position: relative; width: 120px; height: 120px; border-radius: 50%; background: var(--btn); box-shadow: 0 2px 0 #0003; }
+.dpad i { position: absolute; width: 36px; height: 36px; display: grid; place-items: center; font-style: normal; font-size: 18px; color: var(--muted); border-radius: 8px; }
+.dpad .up { left: 42px; top: 6px; } .dpad .down { left: 42px; bottom: 6px; }
+.dpad .left { left: 6px; top: 42px; } .dpad .right { right: 6px; top: 42px; }
+.dpad.up .up, .dpad.down .down, .dpad.left .left, .dpad.right .right { background: var(--accent); color: #fff; }
+@media (max-width: 380px) { .abtns { width: 120px; } .pbtn.round { width: 56px; height: 56px; } .dpad { width: 108px; height: 108px; } .dpad .up, .dpad .down { left: 36px; } .dpad .left, .dpad .right { top: 36px; } }

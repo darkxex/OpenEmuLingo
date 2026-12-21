@@ -70,6 +70,22 @@
       <button id="keyclose" class="x" data-i18n-title="hide">×</button>
     </div>
 
+    <div id="pad" class="pad" hidden>
+      <div class="pad-top">
+        <button class="pbtn pill" data-k="L">L</button>
+        <button id="padturbo" class="pbtn pill small" data-k="TURBO" data-i18n-title="hold2x">2×</button>
+        <button class="pbtn pill" data-k="R">R</button>
+      </div>
+      <div class="pad-main">
+        <div id="dpad" class="dpad" aria-label="D-pad"><i class="up">▲</i><i class="left">◀</i><i class="right">▶</i><i class="down">▼</i></div>
+        <div class="pad-mid">
+          <button class="pbtn pill small" data-k="SELECT">Select</button>
+          <button class="pbtn pill small" data-k="START">Start</button>
+        </div>
+        <div class="abtns"><button class="pbtn round b" data-k="B">B</button><button class="pbtn round a" data-k="A">A</button></div>
+      </div>
+    </div>
+
     <div class="bar">
       <button id="savestate" class="btn" data-i18n-title="saveTitle"><span class="ic">💾</span><span class="lbl" data-i18n="save"></span> <kbd>Ctrl+S</kbd></button>
       <button id="loadstate" class="btn" data-i18n-title="loadTitle"><span class="ic">📂</span><span class="lbl" data-i18n="load"></span> <kbd>Ctrl+L</kbd></button>
@@ -89,6 +105,7 @@
         <button class="tile" data-toggle="gloss"><span data-i18n="gloss"></span><small></small></button>
         <button class="tile" data-toggle="voice"><span data-i18n="voice"></span><small></small></button>
         <button class="tile" data-toggle="keys"><span data-i18n="keys"></span><small></small></button>
+        <button class="tile" data-toggle="touch"><span data-i18n="touchPad"></span><small></small></button>
         <button class="tile" id="fs"><span data-i18n="fullscreen"></span><small></small></button>
       </div>
       <div class="row"><span data-i18n="speed"></span>

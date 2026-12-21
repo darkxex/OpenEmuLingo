@@ -16,7 +16,7 @@ const I18N = {
     saveTitle: "Save game state", loadTitle: "Load saved state", save: "Save", load: "Load",
     translate: "Translate", space: "Space", sound: "Sound", menu: "Menu", resume: "Resume",
     playing: "Playing", paused: "Paused", learn: "Learning mode", gloss: "Glosses", voice: "Auto voice",
-    keys: "Keys", fullscreen: "Fullscreen", on: "On", off: "Off", speed: "Game speed", textSize: "Text size",
+    keys: "Keys", touchPad: "Touch controls", fullscreen: "Fullscreen", on: "On", off: "Off", speed: "Game speed", textSize: "Text size",
     normal: "Normal", theme: "Theme", auto: "Auto", light: "Light", dark: "Dark", panel: "Panel",
     beside: "Beside", below: "Below", uiLang: "Interface language", game: "Game", saveState: "Save state",
     loadState: "Load state", startOver: "Start over", files: "Files", loadRom: "Load ROM", loadSav: "Load .sav",
@@ -55,7 +55,7 @@ const I18N = {
     saveTitle: "Guardar estado de la partida", loadTitle: "Cargar el estado guardado", save: "Guardar", load: "Cargar",
     translate: "Traducir", space: "Espacio", sound: "Sonido", menu: "Menú", resume: "Reanudar",
     playing: "Jugando", paused: "Pausado", learn: "Modo aprendizaje", gloss: "Glosas", voice: "Voz auto",
-    keys: "Teclas", fullscreen: "Pantalla completa", on: "Activado", off: "Desactivado", speed: "Velocidad",
+    keys: "Teclas", touchPad: "Controles táctiles", fullscreen: "Pantalla completa", on: "Activado", off: "Desactivado", speed: "Velocidad",
     textSize: "Tamaño de texto", normal: "Normal", theme: "Tema", auto: "Auto", light: "Claro", dark: "Oscuro",
     panel: "Panel", beside: "Al lado", below: "Debajo", uiLang: "Idioma de la interfaz", game: "Partida",
     saveState: "Guardar estado", loadState: "Cargar estado", startOver: "Empezar de cero", files: "Archivos",
@@ -184,7 +184,7 @@ function unlockAudio() {
 ["pointerdown", "keydown", "touchstart"].forEach((ev) => window.addEventListener(ev, unlockAudio));
 
 // ---------- Preferencias + menú ----------
-const DEFAULTS = { ui: "en", src: "auto", dst: "Spanish", sound: true, voice: true, learn: true, gloss: true, keys: true, speed: 1, text: 1, theme: "auto", panel: "beside" };
+const DEFAULTS = { ui: "en", src: "auto", dst: "Spanish", sound: true, voice: true, learn: true, gloss: true, keys: true, touch: window.matchMedia("(pointer: coarse)").matches, speed: 1, text: 1, theme: "auto", panel: "beside" };
 let prefs = { ...DEFAULTS };
 let storedPrefs = {};
 try { storedPrefs = JSON.parse(localStorage.getItem("gbat-prefs") || "{}"); } catch {}
@@ -202,6 +202,9 @@ function applyPrefs() {
   root.style.setProperty("--ts", prefs.text);
   document.querySelector("main").classList.toggle("below", prefs.panel === "below");
   $("keybar").hidden = !prefs.keys;
+  $("pad").hidden = !prefs.touch;
+  if (!prefs.touch) releasePad();
+  $("padturbo").classList.toggle("on", boost);
   $("soundbtn").textContent = prefs.sound ? "🔊" : "🔇";
   $("boost").hidden = !boost;
   if (gba) {
@@ -273,6 +276,64 @@ window.addEventListener("keyup", (e) => {
 // si la ventana pierde el foco con Alt pulsado (Alt+Tab) nunca llegará el keyup: se suelta aquí
 window.addEventListener("blur", () => setBoost(false));
 document.addEventListener("visibilitychange", () => { if (document.hidden) setBoost(false); });
+
+// ---------- Controles táctiles ----------
+// Escriben directamente en el registro de teclas del emulador (como si fueran el teclado).
+const KEYBIT = { A: 0, B: 1, SELECT: 2, START: 3, RIGHT: 4, LEFT: 5, UP: 6, DOWN: 7, R: 8, L: 9 };
+const padHeld = new Set(); // teclas que mantiene el dedo ahora mismo
+function padKey(name, down) {
+  if (!gba || !(name in KEYBIT)) return;
+  const m = 1 << KEYBIT[name];
+  if (down) gba.keypad.currentDown &= ~m; else gba.keypad.currentDown |= m;
+  if (down) padHeld.add(name); else padHeld.delete(name);
+}
+function releasePad() { [...padHeld].forEach((k) => padKey(k, false)); document.querySelectorAll(".pbtn.down").forEach((b) => b.classList.remove("down")); }
+const buzz = () => { try { navigator.vibrate && navigator.vibrate(8); } catch {} };
+
+document.querySelectorAll(".pbtn").forEach((b) => {
+  const k = b.dataset.k;
+  b.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    unlockAudio();
+    b.setPointerCapture(e.pointerId);
+    b.classList.add("down");
+    buzz();
+    if (k === "TURBO") return setBoost(!boost);
+    padKey(k, true);
+  });
+  const up = () => { b.classList.remove("down"); if (k !== "TURBO") padKey(k, false); };
+  b.addEventListener("pointerup", up);
+  b.addEventListener("pointercancel", up);
+});
+
+// La cruceta es una sola zona: según dónde esté el dedo se activan una o dos direcciones (diagonales),
+// y se puede deslizar de una a otra sin levantarlo.
+const dpad = $("dpad");
+let dpadPointer = null;
+function dpadUpdate(e) {
+  const r = dpad.getBoundingClientRect();
+  const dx = (e.clientX - r.left) / r.width - 0.5, dy = (e.clientY - r.top) / r.height - 0.5;
+  const dead = 0.12;
+  const want = { LEFT: dx < -dead, RIGHT: dx > dead, UP: dy < -dead, DOWN: dy > dead };
+  for (const d of ["LEFT", "RIGHT", "UP", "DOWN"]) {
+    if (want[d] !== padHeld.has(d)) padKey(d, want[d]);
+    dpad.classList.toggle(d.toLowerCase(), want[d]);
+  }
+}
+function dpadRelease() {
+  dpadPointer = null;
+  for (const d of ["LEFT", "RIGHT", "UP", "DOWN"]) { padKey(d, false); dpad.classList.remove(d.toLowerCase()); }
+}
+dpad.addEventListener("pointerdown", (e) => { e.preventDefault(); unlockAudio(); dpadPointer = e.pointerId; dpad.setPointerCapture(e.pointerId); buzz(); dpadUpdate(e); });
+dpad.addEventListener("pointermove", (e) => { if (e.pointerId === dpadPointer) dpadUpdate(e); });
+dpad.addEventListener("pointerup", dpadRelease);
+dpad.addEventListener("pointercancel", dpadRelease);
+$("pad").addEventListener("contextmenu", (e) => e.preventDefault());
+$("pad").addEventListener("selectstart", (e) => e.preventDefault());
+$("pad").addEventListener("touchstart", (e) => e.preventDefault(), { passive: false }); // sin scroll, zoom ni selección al jugar
+// si se pierde el foco con un dedo apoyado, nunca llegará el "soltar": se sueltan todas aquí
+window.addEventListener("blur", () => { dpadRelease(); releasePad(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { dpadRelease(); releasePad(); } });
 
 // Una sola función decide si el juego corre: ni menú abierto ni ventana oculta/minimizada.
 // gba.pause() corta el audio (desconecta el ScriptProcessor) y detiene el bucle de frames.
