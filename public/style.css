@@ -158,3 +158,9 @@ details { margin-top: 12px; color: var(--soft); }
 }
 
 #menubtn .lbl { margin-left: 6px; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.foot { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; padding: 4px 16px 20px; font-size: 13px; color: var(--muted); }
+.foot a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.foot a:hover { text-decoration: underline; }

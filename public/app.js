@@ -21,7 +21,7 @@ const I18N = {
     beside: "Beside", below: "Below", uiLang: "Interface language", game: "Game", saveState: "Save state",
     loadState: "Load state", startOver: "Start over", files: "Files", loadRom: "Load ROM", loadSav: "Load .sav",
     downloadSav: "Download .sav", from: "From", to: "To", oldest: "Oldest", newest: "Newest", deleteAll: "🗑 Delete all", deleteAllTip: "Delete all saved dialogs", confirmDeleteAll: "Delete all {n} saved dialogs? This can't be undone.",
-    vocabTitle: "Saved vocabulary", exportAnki: "Export for Anki", clear: "Clear", ready: "Ready",
+    vocabTitle: "Saved vocabulary", exportAnki: "Export for Anki", footFree: "Free and open source", sourceCode: "Source code on GitHub", clear: "Clear", ready: "Ready",
     "lang.auto": "Auto", "lang.Japanese": "Japanese", "lang.English": "English", "lang.Spanish": "Spanish",
     "lang.French": "French", "lang.German": "German", "lang.Italian": "Italian", "lang.Portuguese": "Portuguese",
     "lang.Korean": "Korean", "lang.Chinese": "Chinese",
@@ -52,7 +52,7 @@ const I18N = {
     saveState: "Guardar estado", loadState: "Cargar estado", startOver: "Empezar de cero", files: "Archivos",
     loadRom: "Cargar ROM", loadSav: "Cargar .sav", downloadSav: "Bajar .sav", from: "De", to: "A",
     oldest: "Más antigua", newest: "Más reciente", deleteAll: "🗑 Borrar todo", deleteAllTip: "Borrar todos los diálogos guardados", confirmDeleteAll: "¿Borrar los {n} diálogos guardados? No se puede deshacer.", vocabTitle: "Vocabulario guardado",
-    exportAnki: "Exportar para Anki", clear: "Vaciar", ready: "Listo",
+    exportAnki: "Exportar para Anki", footFree: "Libre y de código abierto", sourceCode: "Código fuente en GitHub", clear: "Vaciar", ready: "Listo",
     "lang.auto": "Auto", "lang.Japanese": "Japonés", "lang.English": "Inglés", "lang.Spanish": "Español",
     "lang.French": "Francés", "lang.German": "Alemán", "lang.Italian": "Italiano", "lang.Portuguese": "Portugués",
     "lang.Korean": "Coreano", "lang.Chinese": "Chino",
@@ -272,7 +272,7 @@ function syncRun() {
 function openMenu() {
   menuOpen = true;
   $("menu").hidden = false;
-  $("menutitle").textContent = romName || "GBA Translator";
+  $("menutitle").textContent = romName || "OpenLingo";
   syncRun();
   refreshStateInfo();
 }
