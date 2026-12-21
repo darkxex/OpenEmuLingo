@@ -18,13 +18,32 @@ No accounts, no subscriptions, no cloud required.
 - Game speed ½×–3×, hold `Alt` for 2× turbo
 - Light/dark themes, adjustable text size, English and Spanish interface
 
+## Screenshots
+
+Screenshots use [Skyland](https://github.com/evanbowman/skyland) by evanbowman, an open source
+(MPL-2.0) homebrew GBA game, translated from English to Spanish.
+
+**Translate the screen** (press `Space`): original text, word-by-word glosses, translation and a language note.
+
+![Translating a dialog](docs/translate.png)
+
+**Learning mode**: click any word for its meaning, other senses and example sentences.
+
+![Word details](docs/word-detail.png)
+
+**Menu**: sound, learning mode, speed, theme, text size, save states and files.
+
+![Menu](docs/menu.png)
+
 ## Requirements
 
 - [Node.js](https://nodejs.org) 18 or newer (no `npm install` needed, there are no dependencies)
 - [Ollama](https://ollama.com)
 - About 10 GB of free RAM/VRAM for the default model (`gemma4:e4b`)
 - A modern browser (Chrome, Edge or Firefox)
-- A GBA ROM (`.gba`) that you legally own. ROMs are **not** included.
+- A GBA ROM (`.gba`) that you legally own. ROMs are **not** included. If you don't have one, try a free
+  homebrew game such as [Skyland](https://github.com/evanbowman/skyland) or browse
+  [gbadev-org/games](https://github.com/gbadev-org/games).
 
 ## 1. Install Ollama
 

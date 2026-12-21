@@ -438,6 +438,12 @@ GameBoyAdvanceInterruptHandler.prototype.swi = function(opcode) {
 			}
 		}
 		return;
+	case 0x0D:
+		// GetBiosChecksum (value of the original GBA BIOS)
+		this.cpu.gprs[0] = 0xBAAE187F;
+		this.cpu.gprs[1] = 1;
+		this.cpu.gprs[3] = 0x00004000;
+		return;
 	case 0x0E:
 		// BgAffineSet
 		var i = this.cpu.gprs[2];
