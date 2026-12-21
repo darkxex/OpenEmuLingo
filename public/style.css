@@ -130,3 +130,31 @@ details { margin-top: 12px; color: var(--soft); }
 /* indicador de turbo (Alt pulsado) */
 .boost { position: absolute; top: 8px; right: 8px; z-index: 2; padding: 3px 10px; border-radius: 999px; background: #000a; color: #ffd166; font-weight: 800; font-size: 13px; pointer-events: none; }
 .boost[hidden] { display: none; }
+
+/* iconos solo en móvil */
+.btn .ic { display: none; }
+
+/* ---------- móvil ---------- */
+@media (max-width: 700px) {
+  main { padding: 8px; gap: 8px; }
+  .screen-col { flex: 1 1 100%; min-width: 0; }
+  .screen-wrap { width: min(100%, 36vh * 1.5); margin: 0 auto; border-width: 2px; }
+  .keybar { display: none; }                      /* sin teclado físico */
+  .bar { flex-wrap: nowrap; gap: 6px; margin-top: 8px; }
+  .btn { padding: 8px 10px; border-radius: 9px; font-size: 14px; }
+  .bar .btn:not(.primary) { flex: 0 0 auto; min-width: 40px; }
+  .btn .ic { display: inline; font-size: 17px; line-height: 1; }
+  .btn.primary .ic { margin-right: 6px; }
+  .bar .lbl, .bar kbd { display: none; }
+  aside { font-size: calc(14px * var(--ts, 1)); }
+  .opts { gap: 8px; }
+  .opts label { font-size: .8em; }
+  select { padding: 4px; font-size: 13px; }
+  #status { margin: 6px 0; padding: 5px 8px; font-size: .8em; }
+  .pager { margin-bottom: 4px; gap: 4px; }
+  .pager button { width: 28px; height: 24px; font-size: .95em; border-radius: 8px; }
+  .pager .pclear { width: auto; padding: 0 8px; margin-left: 4px; font-size: .75em; }
+  .pager span { min-width: 44px; font-size: .85em; }
+}
+
+#menubtn .lbl { margin-left: 6px; }
