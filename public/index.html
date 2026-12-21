@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GBA Translator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23352a6b'/%3E%3Crect x='3' y='4' width='10' height='6' fill='%239bd16b'/%3E%3Crect x='3' y='12' width='10' height='1' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+<!-- Núcleo del emulador (gbajs, BSD-2) -->
+<script src="js/util.js"></script>
+<script src="js/core.js"></script>
+<script src="js/arm.js"></script>
+<script src="js/thumb.js"></script>
+<script src="js/mmu.js"></script>
+<script src="js/io.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/video.js"></script>
+<script src="js/video/proxy.js"></script>
+<script src="js/video/software.js"></script>
+<script src="js/irq.js"></script>
+<script src="js/keypad.js"></script>
+<script src="js/sio.js"></script>
+<script src="js/savedata.js"></script>
+<script src="js/gpio.js"></script>
+<script src="js/gba.js"></script>
+<script src="js/savestate.js"></script>
+</head>
+<body>
+<main>
+  <section class="screen-col">
+    <div class="screen-wrap">
+      <canvas id="screen" width="240" height="160"></canvas>
+      <div id="boost" class="boost" hidden>▶▶ 2×</div>
+      <label id="empty" for="rom"><span data-i18n="empty1"></span><br><small data-i18n="empty2"></small></label>
+    </div>
+    <input id="rom" type="file" accept=".gba" hidden>
+    <input id="sav" type="file" accept=".sav" hidden>
+
+    <div id="keybar" class="keybar">
+      <span><kbd>Z</kbd><b class="dot">A</b></span>
+      <span><kbd>X</kbd><b class="dot">B</b></span>
+      <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> D-pad</span>
+      <span><kbd>Enter</kbd> Start</span>
+      <span><kbd>Backspace</kbd> Select</span>
+      <span><kbd>A</kbd> L</span>
+      <span><kbd>S</kbd> R</span>
+      <span><kbd>Alt</kbd> <span data-i18n="hold2x"></span></span>
+      <button id="keyclose" class="x" data-i18n-title="hide">×</button>
+    </div>
+
+    <div class="bar">
+      <button id="savestate" class="btn" data-i18n-title="saveTitle"><span data-i18n="save"></span> <kbd>Ctrl+S</kbd></button>
+      <button id="loadstate" class="btn" data-i18n-title="loadTitle"><span data-i18n="load"></span> <kbd>Ctrl+L</kbd></button>
+      <button id="translate" class="btn primary"><span data-i18n="translate"></span> <kbd data-i18n="space"></kbd></button>
+      <button id="soundbtn" class="btn" data-i18n-title="sound">🔊</button>
+      <button id="menubtn" class="btn">☰ <span data-i18n="menu"></span></button>
+    </div>
+
+    <div id="menu" class="menu" hidden>
+      <div class="menu-head">
+        <div><b id="menutitle">GBA Translator</b><br><small></small></div>
+        <button id="resume" class="btn resume">▶ <span data-i18n="resume"></span></button>
+      </div>
+      <div class="tiles">
+        <button class="tile" data-toggle="sound"><span data-i18n="sound"></span><small></small></button>
+        <button class="tile" data-toggle="learn"><span data-i18n="learn"></span><small></small></button>
+        <button class="tile" data-toggle="gloss"><span data-i18n="gloss"></span><small></small></button>
+        <button class="tile" data-toggle="voice"><span data-i18n="voice"></span><small></small></button>
+        <button class="tile" data-toggle="keys"><span data-i18n="keys"></span><small></small></button>
+        <button class="tile" id="fs"><span data-i18n="fullscreen"></span><small></small></button>
+      </div>
+      <div class="row"><span data-i18n="speed"></span>
+        <div class="seg" data-pref="speed">
+          <button data-val="0.5">½×</button><button data-val="1">1×</button><button data-val="2">2×</button><button data-val="3">3×</button>
+        </div></div>
+      <div class="row"><span data-i18n="textSize"></span>
+        <div class="seg" data-pref="text">
+          <button data-val="0.85">A-</button><button data-val="1" data-i18n="normal"></button><button data-val="1.25">A+</button>
+        </div></div>
+      <div class="row"><span data-i18n="theme"></span>
+        <div class="seg" data-pref="theme">
+          <button data-val="auto" data-i18n="auto"></button><button data-val="light" data-i18n="light"></button><button data-val="dark" data-i18n="dark"></button>
+        </div></div>
+      <div class="row"><span data-i18n="panel"></span>
+        <div class="seg" data-pref="panel">
+          <button data-val="beside" data-i18n="beside"></button><button data-val="below" data-i18n="below"></button>
+        </div></div>
+      <div class="row"><span data-i18n="uiLang"></span>
+        <div class="seg" data-pref="ui">
+          <button data-val="en">English</button><button data-val="es">Español</button>
+        </div></div>
+      <div class="row"><span><span data-i18n="game"></span> <small id="stateinfo"></small></span>
+        <div class="seg files">
+          <button id="menusave" data-i18n="saveState"></button><button id="menuload" data-i18n="loadState"></button><button id="restart" data-i18n="startOver"></button>
+        </div></div>
+      <div class="row"><span data-i18n="files"></span>
+        <div class="seg files">
+          <label for="rom" data-i18n="loadRom"></label><label for="sav" data-i18n="loadSav"></label><button id="dlsave" data-i18n="downloadSav"></button>
+        </div></div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="opts">
+      <label><span data-i18n="from"></span> <select id="src">
+        <option value="auto"></option><option value="Japanese"></option><option value="English"></option>
+        <option value="Spanish"></option><option value="French"></option><option value="German"></option><option value="Italian"></option>
+        <option value="Portuguese"></option><option value="Korean"></option><option value="Chinese"></option>
+      </select></label>
+      <label><span data-i18n="to"></span> <select id="dst">
+        <option value="Spanish"></option><option value="English"></option><option value="Japanese"></option>
+        <option value="French"></option><option value="German"></option><option value="Italian"></option>
+        <option value="Portuguese"></option><option value="Korean"></option><option value="Chinese"></option>
+      </select></label>
+    </div>
+    <div id="status"></div>
+    <div id="pager" class="pager" hidden>
+      <button id="pfirst" data-i18n-title="oldest">«</button><button id="pprev">‹</button>
+      <span id="ppos">1 / 1</span>
+      <button id="pnext">›</button><button id="plast" data-i18n-title="newest">»</button>
+    </div>
+    <div id="out"></div>
+    <div id="wordpanel" class="wordpanel" hidden></div>
+    <details id="vocabbox" class="vocabbox">
+      <summary><span data-i18n="vocabTitle"></span> (<span id="vocabn">0</span>)</summary>
+      <div id="vocablist"></div>
+      <div class="vocabtools"><button id="vocabcsv" class="btn" data-i18n="exportAnki"></button><button id="vocabclear" class="btn" data-i18n="clear"></button></div>
+    </details>
+  </aside>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

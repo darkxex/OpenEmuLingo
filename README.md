@@ -1,0 +1,164 @@
+# OpenLingo
+
+OpenLingo is a Free and Open Source alternative to Emulingo: a browser-based Game Boy Advance
+emulator that translates what's on screen with a **local** vision model, so you can play games in
+other languages and learn them while you do.
+
+Press **Space** and the current frame is sent to a vision model running on your own machine
+(Gemma 4 E4B through Ollama by default). You get the original text and its translation side by side.
+No accounts, no subscriptions, no cloud required.
+
+## Features
+
+- GBA emulation in the browser ([gbajs](https://github.com/endrift/gbajs)) with sound
+- Manual, on-demand screen translation; the original text can be read aloud
+- Learning mode: click a word for its meaning, reading, example sentences and notes
+- Vocabulary list with export to Anki
+- Save states (manual + autosave), `.sav` import/export, `Ctrl+S` / `Ctrl+L`
+- Game speed ½×–3×, hold `Alt` for 2× turbo
+- Light/dark themes, adjustable text size, English and Spanish interface
+
+## Requirements
+
+- [Node.js](https://nodejs.org) 18 or newer (no `npm install` needed, there are no dependencies)
+- [Ollama](https://ollama.com)
+- About 10 GB of free RAM/VRAM for the default model (`gemma4:e4b`)
+- A modern browser (Chrome, Edge or Firefox)
+- A GBA ROM (`.gba`) that you legally own. ROMs are **not** included.
+
+## 1. Install Ollama
+
+**Windows**: download the installer from <https://ollama.com/download> and run it.
+Or with winget:
+
+```powershell
+winget install Ollama.Ollama
+```
+
+**macOS**: download from <https://ollama.com/download>, or `brew install ollama`.
+
+**Linux**:
+
+```bash
+curl -fsSL https://ollama.com/install.sh | sh
+```
+
+Check that it works:
+
+```bash
+ollama --version
+```
+
+Ollama runs a local server at `http://localhost:11434`. On Windows and macOS the app starts it
+automatically. On Linux, or if it isn't running, start it with:
+
+```bash
+ollama serve
+```
+
+## 2. Download the vision model
+
+```bash
+ollama pull gemma4:e4b
+```
+
+This downloads a few GB the first time. If you are short on memory, use the smaller model
+(see [Configuration](#configuration)):
+
+```bash
+ollama pull gemma4:e2b
+```
+
+## 3. Get the project
+
+```bash
+git clone https://github.com/darkxex/OpenLingo-Emulingo-Clone-.git
+cd OpenLingo-Emulingo-Clone-
+```
+
+## 4. Run it
+
+```bash
+node server.js
+```
+
+Open <http://localhost:3000>.
+
+1. Click **Load ROM** (or the empty screen) and pick your `.gba` file.
+2. Play. When text appears on screen, press **Space** (or the **Translate** button).
+3. The first translation is slower because Ollama has to load the model; the next ones are faster.
+
+To use another port: `PORT=8080 node server.js` (PowerShell: `$env:PORT=8080; node server.js`).
+
+## Controls
+
+| Key | GBA button |
+| --- | --- |
+| Arrow keys | D-pad |
+| `Z` | A |
+| `X` | B |
+| `A` | L |
+| `S` | R |
+| `Enter` | Start |
+| `Backspace` | Select |
+| `Alt` (hold) | 2× speed |
+| `Space` | Translate |
+| `Ctrl+S` / `Ctrl+L` | Save / load state |
+| `Esc` | Close menu |
+
+## Saves
+
+- **Save states** (`Ctrl+S` / `Ctrl+L`) are stored in your browser (IndexedDB), per ROM. The game also
+  autosaves every 30 seconds and offers to continue where you left off.
+- **In-game saves** (`.sav`): load one from the Menu → *Load .sav* (this resets the game, as on real
+  hardware) and download it with *Download .sav*.
+
+## Configuration
+
+Environment variables, all optional:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORT` | `3000` | Web server port |
+| `PROVIDER` | `ollama` | `ollama` or `gemini` |
+| `OLLAMA_URL` | `http://localhost:11434` | Ollama address |
+| `OLLAMA_MODEL` | `gemma4:e4b` | Vision model to use, e.g. `gemma4:e2b` for less memory |
+| `GEMINI_API_KEY` | – | Only for `PROVIDER=gemini` |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Only for `PROVIDER=gemini` |
+
+Examples:
+
+```bash
+# Lighter model
+OLLAMA_MODEL=gemma4:e2b node server.js
+
+# Cloud alternative (optional)
+PROVIDER=gemini GEMINI_API_KEY=your_key node server.js
+```
+
+On Windows PowerShell: `$env:OLLAMA_MODEL="gemma4:e2b"; node server.js`
+
+## Troubleshooting
+
+- **"Could not connect to Ollama"**: Ollama isn't running. Start the app or run `ollama serve`.
+- **"Model not installed"**: run `ollama pull gemma4:e4b` (or the model set in `OLLAMA_MODEL`).
+- **Very slow translations**: the model doesn't fit in your GPU/RAM. Try `gemma4:e2b`, close other heavy
+  apps, and wait for the first (model loading) request.
+- **No sound**: browsers block audio until you interact with the page. Click or press a key once.
+- **Text is cut off**: wait for the game to finish drawing the dialog before pressing Space.
+
+## Project layout
+
+```
+server.js        Static server + /api/translate and /api/word (Ollama or Gemini)
+public/app.js    UI, translation client, learning mode, save states, speed loop
+public/js/       gbajs emulator core (BSD-2) + savestate.js (own save-state support)
+public/index.html, style.css
+```
+
+## Credits and license
+
+- Emulator core: [gbajs](https://github.com/endrift/gbajs) by Jeffrey Pfau, BSD-2-Clause
+  (see `public/js/GBAJS-LICENSE.txt`).
+- Not affiliated with Emulingo. This is an independent project with its own code.
+- Please only play games you own.

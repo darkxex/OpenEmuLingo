@@ -1,0 +1,790 @@
+// Flujo (igual que el de Emulingo):
+//   1) pulsar Traducir / Espacio
+//   2) copiar el canvas de 240x160 a uno de 720x480 SIN suavizado y exportarlo a PNG base64
+//   3) POST /api/translate { imageBase64, requestId, sourceLanguage, targetLanguage }
+//   4) el servidor devuelve { original, translation, detectedLanguage, confidence, regions[] }
+//   5) mostrar cada región (speaker / dialogue / choice) en el panel
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("screen");
+
+// ---------- Idioma de la interfaz (inglés por defecto) ----------
+// {nombre} se sustituye por los parámetros de t(). Para añadir un idioma basta otra entrada aquí.
+const I18N = {
+  en: {
+    hold2x: "hold = 2× speed", empty1: "Load a .gba ROM to start", empty2: "(click here)", hide: "Hide",
+    saveTitle: "Save game state", loadTitle: "Load saved state", save: "Save", load: "Load",
+    translate: "Translate", space: "Space", sound: "Sound", menu: "Menu", resume: "Resume",
+    playing: "Playing", paused: "Paused", learn: "Learning mode", gloss: "Glosses", voice: "Auto voice",
+    keys: "Keys", fullscreen: "Fullscreen", on: "On", off: "Off", speed: "Game speed", textSize: "Text size",
+    normal: "Normal", theme: "Theme", auto: "Auto", light: "Light", dark: "Dark", panel: "Panel",
+    beside: "Beside", below: "Below", uiLang: "Interface language", game: "Game", saveState: "Save state",
+    loadState: "Load state", startOver: "Start over", files: "Files", loadRom: "Load ROM", loadSav: "Load .sav",
+    downloadSav: "Download .sav", from: "From", to: "To", oldest: "Oldest", newest: "Newest",
+    vocabTitle: "Saved vocabulary", exportAnki: "Export for Anki", clear: "Clear", ready: "Ready",
+    "lang.auto": "Auto", "lang.Japanese": "Japanese", "lang.English": "English", "lang.Spanish": "Spanish",
+    "lang.French": "French", "lang.German": "German", "lang.Italian": "Italian", "lang.Portuguese": "Portuguese",
+    "lang.Korean": "Korean", "lang.Chinese": "Chinese",
+    badRom: "Invalid ROM", playingRom: "Playing · {name}", autoResume: "Resuming from autosave · {name}",
+    needRomThenSave: "Load the ROM first, then the save", noSramYet: "This game has no save yet",
+    savLoaded: "Save loaded · {name}", needRom: "Load a ROM first", stateSaved: "State saved · {time}",
+    stateSaveFail: "Could not save the state: {err}", noState: "No saved state for this game yet",
+    stateLoadFail: "The saved state could not be loaded", stateLoaded: "State loaded · saved at {time}",
+    restarted: "Game restarted from scratch · {name}", noStates: "(no states)",
+    tooFast: "You're going too fast: wait a few seconds.", transFail: "Translation failed ({status}). {err}",
+    badResp: "Unreadable server response.", noText: "No readable text found on screen.",
+    translating: "Translating…", done: "Done · {lang} · confidence {pct}%",
+    vocabEmpty: "Tap “+” on a key word to save it here.", noWordsSaved: "You haven't saved any words yet",
+    confirmClear: "Delete all saved vocabulary?", remove: "Remove", listen: "Listen", close: "Close",
+    lookingUp: "Looking it up…", also: "Also: ", examples: "Examples", clickListen: "Click to listen",
+    saveVocab: "+ Save to vocabulary", saved: "✓ Saved", wordFail: "Could not get the information ({status})",
+    wordTip: "Tap for meaning and examples", delTitle: "Delete this translation",
+  },
+  es: {
+    hold2x: "mantener = velocidad 2×", empty1: "Carga una ROM .gba para empezar", empty2: "(clic aquí)", hide: "Ocultar",
+    saveTitle: "Guardar estado de la partida", loadTitle: "Cargar el estado guardado", save: "Guardar", load: "Cargar",
+    translate: "Traducir", space: "Espacio", sound: "Sonido", menu: "Menú", resume: "Reanudar",
+    playing: "Jugando", paused: "Pausado", learn: "Modo aprendizaje", gloss: "Glosas", voice: "Voz auto",
+    keys: "Teclas", fullscreen: "Pantalla completa", on: "Activado", off: "Desactivado", speed: "Velocidad",
+    textSize: "Tamaño de texto", normal: "Normal", theme: "Tema", auto: "Auto", light: "Claro", dark: "Oscuro",
+    panel: "Panel", beside: "Al lado", below: "Debajo", uiLang: "Idioma de la interfaz", game: "Partida",
+    saveState: "Guardar estado", loadState: "Cargar estado", startOver: "Empezar de cero", files: "Archivos",
+    loadRom: "Cargar ROM", loadSav: "Cargar .sav", downloadSav: "Bajar .sav", from: "De", to: "A",
+    oldest: "Más antigua", newest: "Más reciente", vocabTitle: "Vocabulario guardado",
+    exportAnki: "Exportar para Anki", clear: "Vaciar", ready: "Listo",
+    "lang.auto": "Auto", "lang.Japanese": "Japonés", "lang.English": "Inglés", "lang.Spanish": "Español",
+    "lang.French": "Francés", "lang.German": "Alemán", "lang.Italian": "Italiano", "lang.Portuguese": "Portugués",
+    "lang.Korean": "Coreano", "lang.Chinese": "Chino",
+    badRom: "ROM inválida", playingRom: "Jugando · {name}", autoResume: "Continuando desde el autosave · {name}",
+    needRomThenSave: "Carga primero la ROM y luego el save", noSramYet: "Este juego aún no tiene save",
+    savLoaded: "Save cargado · {name}", needRom: "Carga primero una ROM", stateSaved: "Estado guardado · {time}",
+    stateSaveFail: "No se pudo guardar el estado: {err}", noState: "Todavía no hay un estado guardado para este juego",
+    stateLoadFail: "El estado guardado no se pudo cargar", stateLoaded: "Estado cargado · guardado a las {time}",
+    restarted: "Juego reiniciado desde cero · {name}", noStates: "(sin estados)",
+    tooFast: "Vas muy rápido: espera unos segundos.", transFail: "Falló la traducción ({status}). {err}",
+    badResp: "Respuesta ilegible del servidor.", noText: "No se encontró texto legible en la pantalla.",
+    translating: "Traduciendo…", done: "Listo · {lang} · confianza {pct}%",
+    vocabEmpty: "Toca «+» en una palabra clave para guardarla aquí.", noWordsSaved: "Todavía no has guardado palabras",
+    confirmClear: "¿Borrar todo el vocabulario guardado?", remove: "Quitar", listen: "Escuchar", close: "Cerrar",
+    lookingUp: "Buscando información…", also: "También: ", examples: "Ejemplos", clickListen: "Clic para escuchar",
+    saveVocab: "+ Guardar en vocabulario", saved: "✓ Guardada", wordFail: "No se pudo obtener la información ({status})",
+    wordTip: "Toca para ver significado y ejemplos", delTitle: "Borrar esta traducción",
+  },
+};
+// t() lee prefs.ui al llamarse, así que cambiar de idioma no exige recargar.
+function t(key, vars) {
+  const dict = I18N[prefs.ui] || I18N.en;
+  let s = dict[key] ?? I18N.en[key] ?? key;
+  if (vars) for (const k in vars) s = s.replaceAll("{" + k + "}", vars[k]);
+  return s;
+}
+function applyI18n() {
+  document.documentElement.lang = prefs.ui;
+  document.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = t(n.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-title]").forEach((n) => { n.title = t(n.dataset.i18nTitle); });
+  document.querySelectorAll("#src option, #dst option").forEach((o) => { o.textContent = t("lang." + o.value); });
+}
+
+let gba = null;
+let frameCanvas = null;
+let romBuffer = null; // ROM en memoria, para poder reiniciarla al cargar un save
+let romName = "";
+
+// ---------- Velocidad del juego ----------
+// Bucle propio, con el mismo enfoque que Emulingo: requestAnimationFrame + acumulador de tiempo.
+// A 2×/3× se ejecutan varios frames por tick (hasta 6) y a ½× se saltan ticks. El setTimeout de gbajs no sirve
+// para esto: tiene un mínimo de ~4 ms y va derivando.
+const FRAME_MS = 1000 / 60;
+let boost = false; // Alt pulsado: 2× mientras se mantenga. No toca prefs.speed, así al soltar vuelve a lo que tenías.
+const speedNow = () => (boost ? 2 : prefs.speed);
+function installFrameLoop() {
+  let acc = 0;
+  let last = null;
+  let gen = 0; // cada pausa invalida los ticks que seguían esperando, para no duplicar el bucle al reanudar
+  const origPause = gba.pause;
+  gba.pause = function () {
+    gen++;
+    acc = 0;
+    last = null;
+    return origPause.apply(this, arguments);
+  };
+  window.queueFrame = (f) => {
+    const myGen = gen;
+    let done = false;
+    let raf = 0;
+    let to = 0;
+    const tick = () => {
+      if (done) return;
+      done = true;
+      cancelAnimationFrame(raf);
+      clearTimeout(to);
+      if (myGen !== gen) return;
+      const now = performance.now();
+      acc += (last === null ? FRAME_MS : Math.min(now - last, 250)) * speedNow();
+      last = now;
+      if (acc < FRAME_MS) return window.queueFrame(f); // ½×: todavía no toca un frame nuevo
+      let extra = Math.min(Math.floor(acc / FRAME_MS) - 1, 5);
+      while (extra-- > 0 && !gba.paused) {
+        gba.advanceFrame();
+        acc -= FRAME_MS;
+      }
+      acc = Math.min(acc - FRAME_MS, FRAME_MS);
+      f(); // runFunc de gbajs: vuelve a encolarse y avanza un frame
+    };
+    raf = requestAnimationFrame(tick);
+    to = setTimeout(tick, 34); // por si rAF se retrasa
+  };
+}
+
+// ---------- Emulador ----------
+function startEmulator() {
+  gba = new GameBoyAdvance();
+  installFrameLoop();
+  gba.keypad.eatInput = true;
+  gba.setLogger((level, err) => console.error(err));
+  // El emulador dibuja en un canvas oculto de 240x160 reales; en cada frame lo copiamos
+  // al canvas visible (que el CSS agranda sin suavizar). Así la captura siempre es 240x160 exactos.
+  frameCanvas = document.createElement("canvas");
+  frameCanvas.width = 240;
+  frameCanvas.height = 160;
+  gba.setCanvasDirect(frameCanvas);
+  const view = canvas.getContext("2d");
+  gba.video.drawCallback = () => view.drawImage(frameCanvas, 0, 0);
+  gba.logLevel = gba.LOG_ERROR;
+  fetch("resources/bios.bin")
+    .then((r) => r.arrayBuffer())
+    .then((bios) => gba.setBios(bios));
+}
+
+// Chrome crea el AudioContext "suspended" hasta que hay un gesto del usuario; gbajs nunca llama a resume().
+function unlockAudio() {
+  const ctx = gba && gba.audio && gba.audio.context;
+  if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+}
+["pointerdown", "keydown", "touchstart"].forEach((ev) => window.addEventListener(ev, unlockAudio));
+
+// ---------- Preferencias + menú ----------
+const DEFAULTS = { ui: "en", src: "auto", dst: "Spanish", sound: true, voice: true, learn: true, gloss: true, keys: true, speed: 1, text: 1, theme: "auto", panel: "beside" };
+let prefs = { ...DEFAULTS };
+let storedPrefs = {};
+try { storedPrefs = JSON.parse(localStorage.getItem("gbat-prefs") || "{}"); } catch {}
+Object.assign(prefs, storedPrefs);
+// Migración: antes la voz automática venía desactivada y savePrefs() guardaba ese false. Se activa una sola vez
+// (marca voiceDefault en lo GUARDADO, no en DEFAULTS); si luego la apagas, queda apagada.
+if (storedPrefs.voiceDefault !== 2) prefs.voice = true;
+prefs.voiceDefault = 2;
+const savePrefs = () => localStorage.setItem("gbat-prefs", JSON.stringify(prefs));
+const parseVal = (v) => { try { return JSON.parse(v); } catch { return v; } };
+
+function applyPrefs() {
+  const root = document.documentElement;
+  if (prefs.theme === "auto") delete root.dataset.theme; else root.dataset.theme = prefs.theme;
+  root.style.setProperty("--ts", prefs.text);
+  document.querySelector("main").classList.toggle("below", prefs.panel === "below");
+  $("keybar").hidden = !prefs.keys;
+  $("soundbtn").textContent = prefs.sound ? "🔊" : "🔇";
+  $("boost").hidden = !boost;
+  if (gba) {
+    const a = gba.audio;
+    a.masterVolume = prefs.sound ? 1 : 0;
+    // El sonido NO se silencia al cambiar la velocidad: se consume al mismo ritmo al que el juego lo produce
+    // (a 2× suena más rápido y agudo, como un avance rápido), así el buffer no se desborda ni se corta.
+    if (a.baseResampleRatio === undefined) a.baseResampleRatio = a.resampleRatio;
+    a.resampleRatio = a.baseResampleRatio * speedNow();
+  }
+  document.querySelectorAll("[data-toggle]").forEach((tile) => {
+    const on = !!prefs[tile.dataset.toggle];
+    tile.classList.toggle("on", on);
+    tile.querySelector("small").textContent = on ? t("on") : t("off");
+  });
+  $("fs").querySelector("small").textContent = document.fullscreenElement ? t("on") : t("off");
+  $("fs").classList.toggle("on", !!document.fullscreenElement);
+  document.querySelectorAll(".seg[data-pref]").forEach((seg) => {
+    seg.querySelectorAll("button").forEach((b) =>
+      b.classList.toggle("on", parseVal(b.dataset.val) === prefs[seg.dataset.pref]));
+  });
+}
+function setPref(k, v) {
+  prefs[k] = v;
+  savePrefs();
+  if (k === "ui") { // cambiar de idioma: repintar todo lo que tiene texto
+    applyI18n();
+    renderEntry();
+    renderVocab();
+    syncRun();
+    refreshStateInfo();
+    if (!busy) setStatus(t("ready"));
+  }
+  applyPrefs();
+  if (k === "gloss") renderEntry(); // las glosas cambian el aspecto de la tarjeta actual
+}
+
+// Los idiomas De / A se recuerdan entre visitas (localStorage, dentro de gbat-prefs).
+for (const k of ["src", "dst"]) $(k).addEventListener("change", (e) => setPref(k, e.target.value));
+
+document.querySelectorAll("[data-toggle]").forEach((tile) =>
+  tile.addEventListener("click", () => setPref(tile.dataset.toggle, !prefs[tile.dataset.toggle])));
+document.querySelectorAll(".seg[data-pref] button").forEach((b) =>
+  b.addEventListener("click", () => setPref(b.parentElement.dataset.pref, parseVal(b.dataset.val))));
+$("soundbtn").addEventListener("click", () => setPref("sound", !prefs.sound));
+$("keyclose").addEventListener("click", () => setPref("keys", false));
+$("fs").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.querySelector(".screen-wrap").requestFullscreen().catch(() => {});
+});
+document.addEventListener("fullscreenchange", applyPrefs);
+
+// Mantener Alt = juego a 2×; al soltarlo vuelve a la velocidad elegida (1× por defecto).
+function setBoost(on) {
+  if (boost === on) return;
+  boost = on;
+  applyPrefs();
+}
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Alt") return;
+  e.preventDefault(); // Alt suelto activa la barra de menús del navegador en Windows
+  if (!e.repeat) setBoost(true);
+});
+window.addEventListener("keyup", (e) => {
+  if (e.key !== "Alt") return;
+  e.preventDefault();
+  setBoost(false);
+});
+// si la ventana pierde el foco con Alt pulsado (Alt+Tab) nunca llegará el keyup: se suelta aquí
+window.addEventListener("blur", () => setBoost(false));
+document.addEventListener("visibilitychange", () => { if (document.hidden) setBoost(false); });
+
+// Una sola función decide si el juego corre: ni menú abierto ni ventana oculta/minimizada.
+// gba.pause() corta el audio (desconecta el ScriptProcessor) y detiene el bucle de frames.
+let menuOpen = false;
+function syncRun() {
+  if (!gba || !romBuffer) {
+    $("menu").querySelector(".menu-head small").textContent = t("paused");
+    return;
+  }
+  const shouldRun = !menuOpen && !document.hidden;
+  if (shouldRun && gba.paused) { unlockAudio(); gba.runStable(); }
+  else if (!shouldRun && !gba.paused) gba.pause();
+  $("menu").querySelector(".menu-head small").textContent = shouldRun ? t("playing") : t("paused");
+}
+function openMenu() {
+  menuOpen = true;
+  $("menu").hidden = false;
+  $("menutitle").textContent = romName || "GBA Translator";
+  syncRun();
+  refreshStateInfo();
+}
+function closeMenu() {
+  menuOpen = false;
+  $("menu").hidden = true;
+  syncRun();
+  canvas.focus();
+}
+$("menubtn").addEventListener("click", () => (menuOpen ? closeMenu() : openMenu()));
+$("resume").addEventListener("click", closeMenu);
+document.addEventListener("visibilitychange", () => {
+  // al ocultar la ventana guardamos un autosave antes de pausar
+  if (document.hidden && romBuffer && gba && !gba.paused) putState("auto").catch(() => {});
+  syncRun();
+});
+window.addEventListener("keydown", (e) => { if (e.key === "Escape" && menuOpen) closeMenu(); });
+
+$("rom").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  unlockAudio();
+  file.arrayBuffer().then((buf) => {
+    romBuffer = buf;
+    romName = file.name;
+    gba.pause();
+    const ok = gba.setRom(buf.slice(0));
+    if (!ok) return setStatus(t("badRom"), true);
+    romId = fingerprint(buf);
+    unlockAudio();
+    $("empty").style.display = "none";
+    setStatus(t("playingRom", { name: file.name }));
+    // si hay un autosave de esta ROM seguimos desde ahí; si no (o falla) queda el arranque normal
+    restoreAuto()
+      .then((ok) => { if (ok) setStatus(t("autoResume", { name: file.name })); })
+      .finally(closeMenu); // cierra el menú (si estaba abierto) y arranca vía syncRun()
+  });
+  e.target.value = "";
+});
+
+// El juego lee la SRAM al arrancar, así que un .sav cargado en caliente no se vería:
+// reiniciamos la ROM, inyectamos el save y volvemos a arrancar.
+$("sav").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  if (!romBuffer) return setStatus(t("needRomThenSave"), true);
+  const data = await file.arrayBuffer();
+  gba.pause();
+  if (!gba.setRom(romBuffer.slice(0))) return setStatus(t("badRom"), true);
+  gba.setSavedata(data);
+  gba.storeSavedata(); // lo guarda también en localStorage para próximas sesiones
+  unlockAudio();
+  setStatus(t("savLoaded", { name: romName }));
+  closeMenu();
+});
+
+$("dlsave").addEventListener("click", () => {
+  const sram = gba.mmu && gba.mmu.save;
+  if (!sram) return setStatus(t("noSramYet"), true);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([sram.buffer]));
+  a.download = (gba.rom && gba.rom.code ? gba.rom.code : "game") + ".sav";
+  a.click();
+});
+
+// ---------- Save states (instantáneas completas, como el Save de Emulingo) ----------
+// Se guardan en IndexedDB (aguanta cientos de KB por estado, localStorage no). Dos ranuras por ROM:
+// "manual" (botón Save / Ctrl+S) y "auto" (cada 30 s y al ocultar la ventana).
+let romId = "";
+function fingerprint(buf) { // identifica la ROM: tamaño + muestreo de bytes (distingue parches y versiones)
+  const v = new Uint8Array(buf);
+  let h = 2166136261 ^ v.length;
+  for (let i = 0; i < v.length; i += 4093) h = Math.imul(h ^ v[i], 16777619) >>> 0;
+  return v.length.toString(36) + "-" + h.toString(36);
+}
+const stateDB = new Promise((res, rej) => {
+  const r = indexedDB.open("gba-translator", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("states");
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+});
+const idb = (mode, fn) => stateDB.then((db) => new Promise((res, rej) => {
+  const tx = db.transaction("states", mode);
+  const req = fn(tx.objectStore("states"));
+  tx.oncomplete = () => res(req.result);
+  tx.onerror = tx.onabort = () => rej(tx.error);
+}));
+const stateKey = (slot) => romId + ":" + slot;
+const getState = (slot) => idb("readonly", (st) => st.get(stateKey(slot)));
+const putState = (slot) => {
+  const s = gba.saveState();
+  s.savedAt = Date.now();
+  return idb("readwrite", (st) => st.put(s, stateKey(slot)));
+};
+const clock = (t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+// Reinicia la ROM y vuelca el estado encima (lo que no se guarda, como los canales de audio, se reconstruye).
+function applyState(s) {
+  gba.pause();
+  gba.setRom(romBuffer.slice(0));
+  try {
+    gba.loadState(s);
+    return true;
+  } catch (e) {
+    console.error("No se pudo restaurar el estado, se arranca de cero:", e);
+    gba.setRom(romBuffer.slice(0));
+    return false;
+  }
+}
+
+async function restoreAuto() {
+  try {
+    const s = await getState("auto");
+    return !!s && applyState(s);
+  } catch { return false; }
+}
+
+async function saveManual() {
+  if (!romBuffer) return setStatus(t("needRom"), true);
+  try {
+    await putState("manual");
+    setStatus(t("stateSaved", { time: clock(Date.now()) }));
+  } catch (e) { setStatus(t("stateSaveFail", { err: e.message }), true); }
+}
+
+async function loadManual() {
+  if (!romBuffer) return setStatus(t("needRom"), true);
+  const s = await getState("manual").catch(() => null);
+  if (!s) return setStatus(t("noState"), true);
+  if (!applyState(s)) return setStatus(t("stateLoadFail"), true);
+  setStatus(t("stateLoaded", { time: clock(s.savedAt) }));
+  closeMenu();
+}
+
+async function restartGame() {
+  if (!romBuffer) return;
+  gba.pause();
+  gba.setRom(romBuffer.slice(0));
+  await idb("readwrite", (st) => st.delete(stateKey("auto"))).catch(() => {});
+  setStatus(t("restarted", { name: romName }));
+  closeMenu();
+}
+
+async function refreshStateInfo() {
+  const el = $("stateinfo");
+  if (!romBuffer) return (el.textContent = "");
+  const [m, a] = await Promise.all([getState("manual").catch(() => null), getState("auto").catch(() => null)]);
+  el.textContent = "(" + [m && "manual " + clock(m.savedAt), a && "auto " + clock(a.savedAt)].filter(Boolean).join(" · ") + ")";
+  if (!m && !a) el.textContent = t("noStates");
+}
+
+$("savestate").addEventListener("click", saveManual);
+$("loadstate").addEventListener("click", loadManual);
+$("menusave").addEventListener("click", async () => { await saveManual(); refreshStateInfo(); });
+$("menuload").addEventListener("click", loadManual);
+$("restart").addEventListener("click", restartGame);
+setInterval(() => { if (romBuffer && gba && !gba.paused) putState("auto").catch(() => {}); }, 30000);
+
+// ---------- Captura ----------
+function captureScreen() {
+  const src = frameCanvas;
+  const out = document.createElement("canvas");
+  out.width = 720; // 3x entero => píxeles nítidos para el OCR
+  out.height = 480;
+  const ctx = out.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(src, 0, 0, out.width, out.height);
+  return out.toDataURL("image/png");
+}
+
+// ---------- Cliente de /api/translate ----------
+class TranslationError extends Error {
+  constructor(msg, retryable = false, code = null) {
+    super(msg);
+    this.retryable = retryable;
+    this.code = code;
+  }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
+
+function post(imageBase64, requestId, src, dst) {
+  return fetch("/api/translate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ imageBase64, requestId, sourceLanguage: src, targetLanguage: dst, learn: prefs.learn }),
+  });
+}
+
+async function translateImage(imageBase64, src, dst) {
+  const requestId = uid();
+  let r;
+  try {
+    r = await post(imageBase64, requestId, src, dst);
+  } catch {
+    await sleep(750); // un reintento si falla la red
+    r = await post(imageBase64, requestId, src, dst);
+  }
+  if (r.status >= 500) { await sleep(750); r = await post(imageBase64, requestId, src, dst); }
+  for (let i = 0; r.status === 409 && i < 4; i++) { await sleep(750); r = await post(imageBase64, requestId, src, dst); }
+
+  if (r.status === 429) throw new TranslationError(t("tooFast"), true);
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    throw new TranslationError(t("transFail", { status: r.status, err: j.error || "" }), r.status >= 500);
+  }
+  const data = await r.json().catch(() => null);
+  if (!data) throw new TranslationError(t("badResp"), true);
+  if (!data.original && !data.translation) throw new TranslationError(t("noText"));
+  return data;
+}
+
+// ---------- UI ----------
+function setStatus(msg, isErr = false) {
+  $("status").textContent = msg;
+  $("status").className = isErr ? "err" : "";
+}
+
+// ---------- Entradas con paginador, tarjetas de aprendizaje, panel de palabra y vocabulario ----------
+// Todo el texto del modelo entra con textContent (nunca innerHTML).
+const loadJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+let entries = loadJSON("gbat-entries", []); // { at, src, dst, data }
+let cur = entries.length - 1;
+let vocab = loadJSON("gbat-vocab", []); // { term, meaning, reading, partOfSpeech, example, exampleTr, lang }
+function persist() {
+  try {
+    localStorage.setItem("gbat-entries", JSON.stringify(entries));
+    localStorage.setItem("gbat-vocab", JSON.stringify(vocab));
+  } catch { /* cuota llena: seguimos sin persistir */ }
+}
+// Iconos que no son texto (▼ de "continuar", ♥, ♪, flechas...). El servidor ya los filtra, pero esto limpia también
+// lo guardado antes y lo que se pronuncia: sin ello la voz dice "triángulo apuntando hacia abajo".
+const SYMBOLS = /[\p{So}\p{Cf}\uFE0F\u2190-\u21FF]/gu;
+const stripSymbols = (v) => String(v ?? "").replace(SYMBOLS, "").replace(/\s{2,}/g, " ").trim();
+const hasText = (v) => /[\p{L}\p{N}]/u.test(v);
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+// -- vocabulario
+const vkey = (t) => String(t).trim().toLowerCase();
+const isSaved = (t) => vocab.some((v) => vkey(v.term) === vkey(t));
+function toggleVocab(item) {
+  const i = vocab.findIndex((v) => vkey(v.term) === vkey(item.term));
+  if (i >= 0) vocab.splice(i, 1);
+  else vocab.unshift({ ...item, at: Date.now() });
+  persist();
+  renderVocab();
+  return i < 0; // true = quedó guardada
+}
+function renderVocab() {
+  $("vocabn").textContent = vocab.length;
+  const list = $("vocablist");
+  list.replaceChildren();
+  if (!vocab.length) list.append(el("p", "empty", t("vocabEmpty")));
+  for (const v of vocab) {
+    const row = el("div", "vitem");
+    const main = el("div", "vmain");
+    main.append(el("b", null, v.term));
+    if (v.reading) main.append(el("span", "rd", " " + v.reading));
+    main.append(el("div", "vm", v.meaning || ""));
+    if (v.example) main.append(el("div", "vex", "“" + v.example + "”"));
+    const x = el("button", "x", "×");
+    x.title = t("remove");
+    x.addEventListener("click", () => toggleVocab(v));
+    row.append(main, x);
+    list.append(row);
+  }
+}
+// Exporta tabulado (frente / reverso): en Anki, Archivo → Importar.
+$("vocabcsv").addEventListener("click", () => {
+  if (!vocab.length) return setStatus(t("noWordsSaved"), true);
+  const f = (s) => String(s || "").replace(/[\t\r\n]+/g, " ").trim();
+  const lines = vocab.map((v) => [f(v.term + (v.reading ? " (" + v.reading + ")" : "")), f(v.meaning + (v.partOfSpeech ? " [" + v.partOfSpeech + "]" : "") + (v.example ? " — " + v.example + (v.exampleTr ? " = " + v.exampleTr : "") : ""))].join("\t"));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" }));
+  a.download = "vocabulary-anki.txt";
+  a.click();
+});
+$("vocabclear").addEventListener("click", () => {
+  if (vocab.length && confirm(t("confirmClear"))) { vocab = []; persist(); renderVocab(); }
+});
+
+// -- pronunciación (síntesis de voz del navegador)
+function say(text, langName) {
+  text = stripSymbols(text);
+  if (!window.speechSynthesis || !text) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  // el modelo devuelve nombres como "English" o "japanese": se compara sin distinguir mayúsculas.
+  // Si no se reconoce el idioma no se fuerza ninguno y el navegador elige su voz por defecto.
+  const key = Object.keys(VOICE_LANG).find((k) => k.toLowerCase() === String(langName || "").trim().toLowerCase());
+  if (key) u.lang = VOICE_LANG[key];
+  speechSynthesis.speak(u);
+}
+
+// -- panel con el detalle de una palabra (significado, otros usos y ejemplos)
+let wordReq = 0;
+const wordCache = new Map();
+function closeWord() {
+  wordReq++;
+  $("wordpanel").hidden = true;
+  document.querySelectorAll(".w.sel").forEach((b) => b.classList.remove("sel"));
+}
+async function fetchWord(word, r, e) {
+  const sourceLanguage = e.src === "auto" ? e.data.detectedLanguage || "auto" : e.src;
+  const key = [word, r.original, sourceLanguage, e.dst].join("|");
+  if (wordCache.has(key)) return wordCache.get(key);
+  const res = await fetch("/api/word", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ word, sentence: r.original, translation: r.translation, sourceLanguage, targetLanguage: e.dst }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error || t("wordFail", { status: res.status }));
+  wordCache.set(key, j);
+  return j;
+}
+async function openWord(word, r, e, btn) {
+  const panel = $("wordpanel");
+  const id = ++wordReq;
+  document.querySelectorAll(".w.sel").forEach((b) => b.classList.remove("sel"));
+  if (btn) btn.classList.add("sel");
+  panel.hidden = false;
+  panel.replaceChildren();
+  const lang = e.src === "auto" ? e.data.detectedLanguage : e.src;
+  const head = el("div", "wp-head");
+  const listen = el("button", "ico", "🔊");
+  listen.title = t("listen");
+  listen.addEventListener("click", () => say(word, lang));
+  const close = el("button", "ico", "×");
+  close.title = t("close");
+  close.addEventListener("click", closeWord);
+  head.append(el("b", "wp-word", word), listen, close);
+  const body = el("div", "wp-body", t("lookingUp"));
+  panel.append(head, body);
+  try {
+    const d = await fetchWord(word, r, e);
+    if (id !== wordReq) return; // el usuario ya tocó otra palabra
+    body.replaceChildren();
+    const meta = [d.reading, d.partOfSpeech].filter(Boolean).join(" · ");
+    if (meta) body.append(el("div", "wp-meta", meta));
+    if (d.meaning) body.append(el("div", "wp-meaning", d.meaning));
+    if (d.otherMeanings) body.append(el("div", "wp-other", t("also") + d.otherMeanings));
+    if (d.examples.length) {
+      body.append(el("div", "wp-h", t("examples")));
+      for (const ex of d.examples) {
+        const row = el("div", "wp-ex");
+        const line = el("div", "wp-ext", ex.text);
+        line.title = t("clickListen");
+        line.addEventListener("click", () => say(ex.text, lang));
+        row.append(line);
+        if (ex.translation) row.append(el("div", "wp-exm", ex.translation));
+        body.append(row);
+      }
+    }
+    if (d.note) body.append(el("div", "note", "💡 " + d.note));
+    const item = { term: word, meaning: d.meaning, reading: d.reading, partOfSpeech: d.partOfSpeech, example: d.examples[0]?.text || r.original, exampleTr: d.examples[0]?.translation || r.translation, lang };
+    const save = el("button", "btn save", isSaved(word) ? t("saved") : t("saveVocab"));
+    save.addEventListener("click", () => { save.textContent = toggleVocab(item) ? t("saved") : t("saveVocab"); });
+    body.append(save);
+  } catch (err) {
+    if (id !== wordReq) return;
+    body.className = "wp-body err";
+    body.textContent = err.message;
+  }
+}
+
+// -- tarjeta de una región (speaker + original con glosas + traducción + nota + palabras clave)
+function card(r, speaker, e) {
+  const c = el("div", "region " + r.kind);
+  if (speaker) {
+    const s = el("div", "speaker");
+    s.append(el("b", null, "👤 " + speaker.original), el("span", null, " " + speaker.translation));
+    c.append(s);
+  }
+  const o = el("div", "o");
+  const words = (r.words || []).filter((w) => hasText(w.w)); // un icono suelto no es una palabra
+  if (words.length) {
+    for (const w of words) {
+      const b = el("button", "w");
+      b.type = "button";
+      if (prefs.gloss) b.append(el("span", "g", w.g || "\u00a0"));
+      b.append(el("span", "wt", w.w));
+      if (w.r) b.append(el("span", "rd", w.r));
+      b.title = t("wordTip");
+      b.addEventListener("click", () => openWord(w.w, r, e, b));
+      o.append(b);
+    }
+  } else {
+    o.textContent = stripSymbols(r.original);
+  }
+  c.append(o, el("div", "t", stripSymbols(r.translation)));
+  if (r.note) c.append(el("div", "note", "💡 " + r.note));
+  if (r.vocab && r.vocab.length) {
+    const chips = el("div", "chips");
+    for (const v of r.vocab.filter((v) => hasText(v.term))) {
+      const b = el("button", "chip" + (isSaved(v.term) ? " on" : ""), (isSaved(v.term) ? "✓ " : "+ ") + v.term);
+      b.type = "button";
+      b.title = [v.reading, v.partOfSpeech, v.meaning].filter(Boolean).join(" · ");
+      const lang = e.src === "auto" ? e.data.detectedLanguage : e.src;
+      b.addEventListener("click", () => {
+        const on = toggleVocab({ term: v.term, meaning: v.meaning, reading: v.reading, partOfSpeech: v.partOfSpeech, example: r.original, exampleTr: r.translation, lang });
+        b.textContent = (on ? "✓ " : "+ ") + v.term;
+        b.classList.toggle("on", on);
+      });
+      chips.append(b);
+    }
+    c.append(chips);
+  }
+  return c;
+}
+
+function renderEntry() {
+  const out = $("out");
+  out.replaceChildren();
+  closeWord();
+  $("pager").hidden = !entries.length;
+  if (!entries.length) return;
+  cur = Math.max(0, Math.min(cur, entries.length - 1));
+  $("ppos").textContent = cur + 1 + " / " + entries.length;
+  $("pfirst").disabled = $("pprev").disabled = cur === 0;
+  $("pnext").disabled = $("plast").disabled = cur === entries.length - 1;
+  const e = entries[cur];
+  const d = e.data;
+  const regions = d.regions && d.regions.length ? d.regions : [{ kind: "dialogue", original: d.original, translation: d.translation }];
+  let speaker = null;
+  for (const r of regions) {
+    if (r.kind === "speaker") {
+      if (speaker) out.append(card(speaker, null, e)); // dos nombres seguidos: el primero va solo
+      speaker = r;
+      continue;
+    }
+    out.append(card(r, speaker, e));
+    speaker = null;
+  }
+  if (speaker) out.append(card(speaker, null, e));
+  const row = el("div", "actions");
+  const del = el("button", "ico", "🗑");
+  del.title = t("delTitle");
+  del.addEventListener("click", () => { entries.splice(cur, 1); cur = Math.min(cur, entries.length - 1); persist(); renderEntry(); });
+  row.append(del);
+  out.append(row);
+}
+function addEntry(data, src, dst) {
+  entries.push({ at: Date.now(), src, dst, data });
+  if (entries.length > 50) entries.shift();
+  cur = entries.length - 1;
+  persist();
+  renderEntry();
+}
+$("pfirst").addEventListener("click", () => { cur = 0; renderEntry(); });
+$("pprev").addEventListener("click", () => { cur--; renderEntry(); });
+$("pnext").addEventListener("click", () => { cur++; renderEntry(); });
+$("plast").addEventListener("click", () => { cur = entries.length - 1; renderEntry(); });
+
+let busy = false;
+async function doTranslate() {
+  if (busy || !gba || !gba.hasRom()) return setStatus(t("needRom"), true);
+  busy = true;
+  $("translate").disabled = true;
+  setStatus(t("translating"));
+  try {
+    const img = captureScreen(); // se captura al instante, el juego sigue corriendo
+    const data = await translateImage(img, $("src").value, $("dst").value);
+    addEntry(data, $("src").value, $("dst").value);
+    speak(data);
+    setStatus(t("done", { lang: data.detectedLanguage || "?", pct: Math.round(data.confidence * 100) }));
+  } catch (e) {
+    setStatus(e.message, true);
+  } finally {
+    busy = false;
+    $("translate").disabled = false;
+  }
+}
+
+// Voz automática: lee con la síntesis de voz del navegador (ver speak()).
+const VOICE_LANG = { Spanish: "es-ES", English: "en-US", French: "fr-FR", German: "de-DE", Italian: "it-IT", Portuguese: "pt-PT", Japanese: "ja-JP", Korean: "ko-KR", Chinese: "zh-CN" };
+// Lee el texto ORIGINAL del juego, con la voz del idioma de entrada (no el de la traducción): sirve para
+// oír cómo suena lo que estás aprendiendo. Con "De: Auto" se usa el idioma que detectó el modelo.
+function speak(data) {
+  if (!prefs.voice || !window.speechSynthesis) return;
+  const regions = data.regions && data.regions.length ? data.regions : [data];
+  const text = regions.filter((r) => r.kind !== "speaker").map((r) => r.original).filter(Boolean).join(". ");
+  if (!text) return;
+  const src = $("src").value;
+  say(text, src === "auto" ? data.detectedLanguage : src);
+}
+
+$("translate").addEventListener("click", doTranslate);
+window.addEventListener("keydown", (e) => {
+  const typing = /SELECT|INPUT|TEXTAREA/.test(e.target.tagName);
+  if (e.code === "Space" && !typing && !menuOpen) {
+    e.preventDefault();
+    doTranslate();
+  } else if ((e.ctrlKey || e.metaKey) && e.code === "KeyS") {
+    e.preventDefault(); // evita el "Guardar página" del navegador
+    saveManual();
+  } else if ((e.ctrlKey || e.metaKey) && e.code === "KeyL") {
+    e.preventDefault(); // evita que el navegador salte a la barra de direcciones
+    loadManual();
+  }
+});
+
+applyI18n();
+// restaura los idiomas De / A elegidos en visitas anteriores (si siguen existiendo en la lista)
+for (const k of ["src", "dst"]) if ([...$(k).options].some((o) => o.value === prefs[k])) $(k).value = prefs[k];
+setStatus(t("ready"));
+renderEntry();
+renderVocab();
+applyPrefs();
+startEmulator();
+applyPrefs(); // otra vez: ahora gba existe y puede recibir volumen y velocidad
