@@ -154,7 +154,7 @@ async function handleTranslate(body) {
   const prompt = buildPrompt(sourceLanguage, targetLanguage, learn);
   const raw = PROVIDER === "gemini" ? await callGemini(b64, prompt) : await callOllama(b64, prompt);
   const out = normalize(raw);
-  byImage.set(key, out);
+  if (out.regions.length > 0) byImage.set(key, out); // un resultado vacío no se cachea: así se puede reintentar
   if (byImage.size > 200) byImage.delete(byImage.keys().next().value);
   return out;
 }
