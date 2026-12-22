@@ -22,9 +22,9 @@ const I18N = {
     loadState: "Load state", startOver: "Start over", files: "Files", loadRom: "Load ROM", loadSav: "Load .sav",
     downloadSav: "Download .sav", from: "From", to: "To", oldest: "Oldest", newest: "Newest", deleteAll: "🗑 Delete all", deleteAllTip: "Delete all saved dialogs", confirmDeleteAll: "Delete all {n} saved dialogs? This can't be undone.",
     helpServerTitle: "Can't reach the translation server", helpOllamaTitle: "Ollama isn't running", helpModelTitle: "Model not installed",
-    helpServerIntro: "OpenLingo translates with an AI model that runs on your computer, and the app can't reach it. Follow these steps:",
+    helpServerIntro: "OpenEmuLingo translates with an AI model that runs on your computer, and the app can't reach it. Follow these steps:",
     helpOllamaIntro: "The translation server is running, but it can't connect to Ollama.",
-    helpModelIntro: "Ollama is running, but the model OpenLingo uses isn't installed yet.",
+    helpModelIntro: "Ollama is running, but the model OpenEmuLingo uses isn't installed yet.",
     stepInstall: "Install Ollama (skip this if you already have it).", stepInstallBtn: "Download Ollama",
     stepPull: "Download the model (only needed once; it takes a few GB).", stepServe: "Start the translation server from the project folder:",
     stepServeNote: "Keep it running while you play. It listens at {url}.", stepStartOllama: "Start Ollama: open the Ollama app, or run:",
@@ -61,9 +61,9 @@ const I18N = {
     saveState: "Guardar estado", loadState: "Cargar estado", startOver: "Empezar de cero", files: "Archivos",
     loadRom: "Cargar ROM", loadSav: "Cargar .sav", downloadSav: "Bajar .sav", from: "De", to: "A",
     helpServerTitle: "No se puede conectar con el servidor de traducción", helpOllamaTitle: "Ollama no está activo", helpModelTitle: "Modelo no instalado",
-    helpServerIntro: "OpenLingo traduce con un modelo de IA que corre en tu computadora y la app no puede conectarse. Sigue estos pasos:",
+    helpServerIntro: "OpenEmuLingo traduce con un modelo de IA que corre en tu computadora y la app no puede conectarse. Sigue estos pasos:",
     helpOllamaIntro: "El servidor de traducción está activo, pero no puede conectarse a Ollama.",
-    helpModelIntro: "Ollama está activo, pero el modelo que usa OpenLingo todavía no está instalado.",
+    helpModelIntro: "Ollama está activo, pero el modelo que usa OpenEmuLingo todavía no está instalado.",
     stepInstall: "Instala Ollama (omítelo si ya lo tienes).", stepInstallBtn: "Descargar Ollama",
     stepPull: "Descarga el modelo (solo una vez; pesa unos GB).", stepServe: "Inicia el servidor de traducción desde la carpeta del proyecto:",
     stepServeNote: "Déjalo abierto mientras juegas. Escucha en {url}.", stepStartOllama: "Inicia Ollama: abre la app de Ollama o ejecuta:",
@@ -351,7 +351,7 @@ function syncRun() {
 function openMenu() {
   menuOpen = true;
   $("menu").hidden = false;
-  $("menutitle").textContent = romName || "OpenLingo";
+  $("menutitle").textContent = romName || "OpenEmuLingo";
   syncRun();
   refreshStateInfo();
 }

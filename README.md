@@ -1,6 +1,6 @@
-# OpenLingo
+# OpenEmuLingo
 
-OpenLingo is a Free and Open Source alternative to Emulingo: a browser-based Game Boy Advance
+OpenEmuLingo is a Free and Open Source alternative to Emulingo: a browser-based Game Boy Advance
 emulator that translates what's on screen with a **local** vision model, so you can play games in
 other languages and learn them while you do.
 
@@ -8,7 +8,7 @@ Press **Space** and the current frame is sent to a vision model running on your 
 (Gemma 4 E4B through Ollama by default). You get the original text and its translation side by side.
 No accounts, no subscriptions, no cloud required.
 
-**Live page:** <https://darkxex.github.io/OpenLingo/> (the AI part still runs on your computer, see [GitHub Pages](#alternative-host-the-page-on-github-pages)).
+**Live page:** <https://darkxex.github.io/OpenEmuLingo/> (the AI part still runs on your computer, see [GitHub Pages](#alternative-host-the-page-on-github-pages)).
 
 ## Features
 
@@ -97,8 +97,8 @@ ollama pull gemma4:e2b
 ## 3. Get the project
 
 ```bash
-git clone https://github.com/darkxex/OpenLingo.git
-cd OpenLingo
+git clone https://github.com/darkxex/OpenEmuLingo.git
+cd OpenEmuLingo
 ```
 
 ## 4. Run it
@@ -123,7 +123,7 @@ your local Ollama.
 
 1. Start Ollama and the server on your computer (steps 1–4 above). You don't need to open
    `localhost:3000` yourself.
-2. Open the hosted page: <https://darkxex.github.io/OpenLingo/>
+2. Open the hosted page: <https://darkxex.github.io/OpenEmuLingo/>
 3. Load a ROM and translate as usual. The page sends requests to `http://localhost:3000`.
 
 Notes:
@@ -237,7 +237,7 @@ docs/            Screenshots used in this README
 
 ## Credits and license
 
-- OpenLingo is released under the GPL-3.0 license (see `LICENSE`).
+- OpenEmuLingo is released under the GPL-3.0 license (see `LICENSE`).
 - Emulator core: [gbajs](https://github.com/endrift/gbajs) by Jeffrey Pfau, BSD-2-Clause
   (see `public/js/GBAJS-LICENSE.txt`).
 - Not affiliated with Emulingo. This is an independent project with its own code.

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://darkxex.github.io/OpenLingo/sitemap.xml
+Sitemap: https://darkxex.github.io/OpenEmuLingo/sitemap.xml
